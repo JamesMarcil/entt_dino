@@ -34,6 +34,9 @@ omg::Game::Game(const int kWindowWidth, const int kWindowHeight)
   // Ensure resources are loaded before any scene is initialized
   res_manager_.Init(window_.renderer());
 
+  // Start network server for external visualizer profiler connections
+  game_server_.Start(omg::net::kDefaultServerPort, omg::net::kDefaultDiscoveryPort);
+
   // Setup Dear ImGui context
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
@@ -47,6 +50,7 @@ omg::Game::Game(const int kWindowWidth, const int kWindowHeight)
 }
 
 omg::Game::~Game() {
+  game_server_.Stop();
   ImGui_ImplSDLRenderer2_Shutdown();
   ImGui_ImplSDL2_Shutdown();
   ImGui::DestroyContext();
@@ -59,6 +63,8 @@ omg::ResourceManager& omg::Game::res_manager() { return res_manager_; }
 omg::SceneManager& omg::Game::scene_manager() { return scene_manager_; }
 
 omg::Window& omg::Game::window() { return window_; }
+
+omg::net::GameServer& omg::Game::game_server() { return game_server_; }
 
 void omg::Game::Run() {
   constexpr double kMSPerUpdate {1000.0 / kUpdatesPerSecond_};
@@ -88,6 +94,12 @@ void omg::Game::Run() {
       scene->Update(kMSPerUpdate);
       accumulator -= kMSPerUpdate;
     }
+
+    // Publish telemetry to connected visualizer profilers via lock-free outbox
+    game_server_.PublishTelemetry(
+        frame_count_, kCurrentTime / 1000.0, fps_,
+        0, scene ? scene->name() : "None",
+        "EnTT Dino Simulation Heartbeat");
 
     // Render as often as possible
     scene->Render(kFrameTime);

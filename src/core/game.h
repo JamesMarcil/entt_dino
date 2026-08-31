@@ -14,6 +14,7 @@
 #include "core/res_manager.h"
 #include "core/scene_manager.h"
 #include "core/window.h"
+#include "net/game_server.h"
 
 namespace omg {
 
@@ -27,6 +28,7 @@ class Game {
   omg::ResourceManager& res_manager();
   omg::SceneManager& scene_manager();
   omg::Window& window();
+  omg::net::GameServer& game_server();
 
   void Run();
   void Quit();
@@ -38,6 +40,7 @@ class Game {
   omg::ResourceManager res_manager_;
   omg::SceneManager scene_manager_;
   omg::Window window_;
+  omg::net::GameServer game_server_;
 
   static constexpr double kUpdatesPerSecond_ = 60.0;
 };

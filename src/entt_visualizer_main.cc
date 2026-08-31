@@ -25,6 +25,9 @@
 #include "core/sparse_set_visualizer.h"
 #include "core/system_graph.h"
 #include "core/system_visualizer.h"
+#include "net/connection_visualizer.h"
+#include "net/discovery_listener.h"
+#include "net/visualizer_client.h"
 #include "sys/collide.h"
 #include "sys/despawn.h"
 #include "sys/move.h"
@@ -93,11 +96,19 @@ int main(int argc, char* argv[]) {
   systems.push_back(std::make_unique<systems::Render>(nullptr));
   system_graph.BuildGraph(systems);
 
+  // Network Discovery & Client
+  omg::net::DiscoveryListener discovery_listener;
+  discovery_listener.Start(omg::net::kDefaultDiscoveryPort);
+
+  omg::net::VisualizerClient visualizer_client;
+  omg::net::ConnectionVisualizer connection_visualizer;
+
   // Visualizers
   omg::SparseSetVisualizer sparse_set_visualizer;
   omg::EntityVisualizer entity_visualizer;
   omg::SystemVisualizer system_visualizer;
 
+  bool show_connection_window = true;
   bool show_sparse_set_window = true;
   bool show_entity_inspector_window = true;
   bool show_system_order_window = true;
@@ -125,6 +136,7 @@ int main(int argc, char* argv[]) {
     // Main Control Bar
     if (ImGui::BeginMainMenuBar()) {
       if (ImGui::BeginMenu("Windows")) {
+        ImGui::MenuItem("Network Connection", nullptr, &show_connection_window);
         ImGui::MenuItem("Sparse Set Visualizer", nullptr, &show_sparse_set_window);
         ImGui::MenuItem("Entity Inspector", nullptr, &show_entity_inspector_window);
         ImGui::MenuItem("System Execution Order", nullptr, &show_system_order_window);
@@ -135,6 +147,9 @@ int main(int argc, char* argv[]) {
     }
 
     // Render Windows
+    if (show_connection_window) {
+      connection_visualizer.Render(discovery_listener, visualizer_client, &show_connection_window);
+    }
     if (show_sparse_set_window) {
       sparse_set_visualizer.Render(registry, &show_sparse_set_window);
     }
@@ -152,6 +167,10 @@ int main(int argc, char* argv[]) {
     ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
     SDL_RenderPresent(renderer);
   }
+
+  // Stop networking
+  visualizer_client.Disconnect();
+  discovery_listener.Stop();
 
   // Cleanup
   ImGui_ImplSDLRenderer2_Shutdown();

@@ -18,6 +18,15 @@
 #endif
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#ifdef DrawText
+#undef DrawText
+#endif
+#ifdef SendMessage
+#undef SendMessage
+#endif
+#ifdef GetObject
+#undef GetObject
+#endif
 using SocketHandle = SOCKET;
 constexpr SocketHandle kInvalidSocket = INVALID_SOCKET;
 constexpr int kSocketError = SOCKET_ERROR;
