@@ -60,7 +60,7 @@ class DiscoveryListener {
   std::thread worker_thread_;
 
   std::mutex clients_mutex_;
-  // Keyed by identifier string (e.g., "127.0.0.1:14028:28889")
+  // Keyed by process and port identifier string (e.g., "<pid>:<tcp_port>")
   std::map<std::string, DiscoveredClient> clients_;
 };
 

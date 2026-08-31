@@ -100,7 +100,6 @@ void DiscoveryBroadcaster::UpdateMetadata(const std::string& scene_name,
 
 void DiscoveryBroadcaster::BroadcastThreadLoop() {
   SocketAddress broadcast_addr = SocketAddress::Broadcast(broadcast_port_);
-  SocketAddress loopback_addr = SocketAddress::Loopback(broadcast_port_);
 
   while (running_.load()) {
     DiscoveryBeaconPayload current_payload;
@@ -113,9 +112,8 @@ void DiscoveryBroadcaster::BroadcastThreadLoop() {
     std::vector<uint8_t> packet = PacketCodec::EncodePacket(
         MessageType::DiscoveryBeacon, current_payload.ToJson());
 
-    // Broadcast across subnet and loopback
+    // Broadcast across subnet
     socket_.SendTo(packet.data(), packet.size(), broadcast_addr);
-    socket_.SendTo(packet.data(), packet.size(), loopback_addr);
 
     // Sleep for 500 ms (split into smaller slices for fast shutdown)
     for (int i = 0; i < 10 && running_.load(); ++i) {

@@ -115,12 +115,18 @@ void DiscoveryListener::ListenerThreadLoop() {
           client.last_seen_seconds_ago = 0.0;
           client.is_stale = false;
 
-          std::string client_key = sender_addr.ip() + ":" +
-                                  std::to_string(beacon.pid) + ":" +
-                                  std::to_string(beacon.tcp_port);
+          std::string client_key = std::to_string(beacon.pid) + ":" +
+                                   std::to_string(beacon.tcp_port);
 
           {
             std::lock_guard<std::mutex> lock(clients_mutex_);
+            auto it = clients_.find(client_key);
+            if (it != clients_.end()) {
+              // If we already know this process via a non-loopback IP, don't overwrite with 127.0.0.1
+              if (sender_addr.ip() == "127.0.0.1" && it->second.address.ip() != "127.0.0.1") {
+                client.address = it->second.address;
+              }
+            }
             clients_[client_key] = client;
           }
         }
