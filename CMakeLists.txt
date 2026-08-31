@@ -37,15 +37,27 @@ set(ENTT_INCLUDE_NATVIS ON CACHE BOOL "" FORCE)
 
 add_subdirectory(ext EXCLUDE_FROM_ALL)
 
-file(GLOB_RECURSE SOURCE_FILES
+file(GLOB_RECURSE ALL_SOURCE_FILES
   "${PROJECT_SOURCE_DIR}/src/*.cc"
   "${PROJECT_SOURCE_DIR}/src/*.h"
 )
 
-source_group(TREE "${PROJECT_SOURCE_DIR}/src" PREFIX "Source Files" FILES ${SOURCE_FILES})
+source_group(TREE "${PROJECT_SOURCE_DIR}/src" PREFIX "Source Files" FILES ${ALL_SOURCE_FILES})
 
-include_directories(${SDL2_INCLUDE_DIRS} ${SDL2main_INCLUDE_DIRS} ${SDL2_IMGAGE_INCLUDE_DIRS} ${SDL2_TTF_INCLUDE_DIRS} ${SDL2_MIXER_INCLUDE_DIRS} "${CMAKE_SOURCE_DIR}/src")
-add_executable(${PROJECT_NAME} ${SOURCE_FILES})
+include_directories(${SDL2_INCLUDE_DIRS} ${SDL2main_INCLUDE_DIRS} ${SDL2_IMAGE_INCLUDE_DIRS} ${SDL2_TTF_INCLUDE_DIRS} ${SDL2_MIXER_INCLUDE_DIRS} "${CMAKE_SOURCE_DIR}/src")
+
+# Common sources shared between targets (excluding entry points)
+set(COMMON_SOURCES ${ALL_SOURCE_FILES})
+list(FILTER COMMON_SOURCES EXCLUDE REGEX ".*/main\\.cc$")
+list(FILTER COMMON_SOURCES EXCLUDE REGEX ".*/entt_visualizer_main\\.cc$")
+
+# Primary application: entt_dino
+add_executable(${PROJECT_NAME} ${COMMON_SOURCES} "${PROJECT_SOURCE_DIR}/src/main.cc")
 target_link_libraries(${PROJECT_NAME} ${SDL_LIBRARIES} EnTT spdlog nlohmann_json::nlohmann_json imgui)
-
 target_compile_definitions(${PROJECT_NAME} PRIVATE $<$<CONFIG:Debug>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG _DEBUG>)
+
+# Standalone visualizer application: entt_visualizer
+add_executable(entt_visualizer ${COMMON_SOURCES} "${PROJECT_SOURCE_DIR}/src/entt_visualizer_main.cc")
+target_link_libraries(entt_visualizer ${SDL_LIBRARIES} EnTT spdlog nlohmann_json::nlohmann_json imgui)
+target_compile_definitions(entt_visualizer PRIVATE $<$<CONFIG:Debug>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG _DEBUG>)
+
