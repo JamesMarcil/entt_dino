@@ -259,6 +259,9 @@ void scenes::Dinosaur::Render(const double alpha) {
   // Render Entity Inspector visualizer window
   entity_visualizer_.Render(*entity_manager_.registry(), &show_entity_inspector_window_);
 
+  // Render Sparse Set Visualizer window
+  sparse_set_visualizer_.Render(*entity_manager_.registry(), &show_sparse_set_window_);
+
   ImGui::Render();
   ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), game_->window().renderer());
 

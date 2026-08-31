@@ -293,7 +293,7 @@ std::vector<omg::SparseSlotInfo> omg::SparseSetIntrospector::InspectSparsePage(
       if (entity_storage && entity_storage->contains(ent)) {
         slot.is_assigned = true;
         slot.mapped_dense_index = entity_storage->index(ent);
-        slot.stored_version = static_cast<uint32_t>(entt::to_version(entity_storage->current(ent)));
+        slot.stored_version = static_cast<uint32_t>(entity_storage->current(ent));
         slot.version_matches = (slot.stored_version == static_cast<uint32_t>(entt::to_version(ent)));
       }
       result.push_back(slot);
@@ -312,7 +312,7 @@ std::vector<omg::SparseSlotInfo> omg::SparseSetIntrospector::InspectSparsePage(
         if (storage.contains(ent)) {
           slot.is_assigned = true;
           slot.mapped_dense_index = storage.index(ent);
-          slot.stored_version = static_cast<uint32_t>(entt::to_version(storage.current(ent)));
+          slot.stored_version = static_cast<uint32_t>(storage.current(ent));
           slot.version_matches = (slot.stored_version == static_cast<uint32_t>(entt::to_version(ent)));
         }
         result.push_back(slot);
@@ -345,7 +345,7 @@ omg::IndirectionTrace omg::SparseSetIntrospector::TraceLookup(
       trace.is_contained = entity_storage->contains(entity);
       if (trace.is_contained) {
         trace.dense_index = entity_storage->index(entity);
-        trace.sparse_version = static_cast<uint32_t>(entt::to_version(entity_storage->current(entity)));
+        trace.sparse_version = static_cast<uint32_t>(entity_storage->current(entity));
         trace.version_valid = (trace.sparse_version == trace.entity_version);
         if (trace.dense_index < entity_storage->size()) {
           trace.dense_entity = (*entity_storage)[trace.dense_index];
@@ -362,7 +362,7 @@ omg::IndirectionTrace omg::SparseSetIntrospector::TraceLookup(
       trace.is_contained = storage.contains(entity);
       if (trace.is_contained) {
         trace.dense_index = storage.index(entity);
-        trace.sparse_version = static_cast<uint32_t>(entt::to_version(storage.current(entity)));
+        trace.sparse_version = static_cast<uint32_t>(storage.current(entity));
         trace.version_valid = (trace.sparse_version == trace.entity_version);
         if (trace.dense_index < storage.size()) {
           trace.dense_entity = storage[trace.dense_index];
