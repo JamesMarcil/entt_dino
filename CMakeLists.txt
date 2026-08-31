@@ -51,13 +51,21 @@ set(COMMON_SOURCES ${ALL_SOURCE_FILES})
 list(FILTER COMMON_SOURCES EXCLUDE REGEX ".*/main\\.cc$")
 list(FILTER COMMON_SOURCES EXCLUDE REGEX ".*/entt_visualizer_main\\.cc$")
 
+# Windows socket libraries (WinSock2) and networking dependencies
+if(WIN32)
+  set(SOCKET_LIBRARIES ws2_32 wsock32 iphlpapi)
+else()
+  set(SOCKET_LIBRARIES)
+endif()
+
 # Primary application: entt_dino
 add_executable(${PROJECT_NAME} ${COMMON_SOURCES} "${PROJECT_SOURCE_DIR}/src/main.cc")
-target_link_libraries(${PROJECT_NAME} ${SDL_LIBRARIES} EnTT spdlog nlohmann_json::nlohmann_json imgui)
+target_link_libraries(${PROJECT_NAME} ${SDL_LIBRARIES} EnTT spdlog nlohmann_json::nlohmann_json imgui ${SOCKET_LIBRARIES})
 target_compile_definitions(${PROJECT_NAME} PRIVATE $<$<CONFIG:Debug>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG _DEBUG>)
 
 # Standalone visualizer application: entt_visualizer
 add_executable(entt_visualizer ${COMMON_SOURCES} "${PROJECT_SOURCE_DIR}/src/entt_visualizer_main.cc")
-target_link_libraries(entt_visualizer ${SDL_LIBRARIES} EnTT spdlog nlohmann_json::nlohmann_json imgui)
+target_link_libraries(entt_visualizer ${SDL_LIBRARIES} EnTT spdlog nlohmann_json::nlohmann_json imgui ${SOCKET_LIBRARIES})
 target_compile_definitions(entt_visualizer PRIVATE $<$<CONFIG:Debug>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG _DEBUG>)
+
 
