@@ -143,7 +143,12 @@ void scenes::Dinosaur::HandleEvents() {
     case SDL_KEYDOWN:
       switch (event.key.keysym.sym) {
         case SDLK_SPACE:
-          entity_manager_.dispatcher()->trigger<events::dino::JumpStart>();
+          if (contexts::game::GetState(entity_manager_.registry()).value == "dead") {
+            entity_manager_.dispatcher()->trigger<events::game::Restart>();
+            just_restarted_ = true;
+          } else {
+            entity_manager_.dispatcher()->trigger<events::dino::JumpStart>();
+          }
           break;
         case SDLK_DOWN:
           if (contexts::game::GetState(entity_manager_.registry()).value ==
