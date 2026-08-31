@@ -21,6 +21,10 @@
 #include <thread>
 #include <vector>
 
+namespace omg {
+class SystemGraph;
+}  // namespace omg
+
 namespace omg::net {
 
 enum class ConnectionState {
@@ -50,6 +54,10 @@ class VisualizerClient {
   // Consume received telemetry from the lock-free inbox (called by UI thread):
   std::vector<DummyTelemetryPayload> ConsumeReceivedTelemetry();
 
+  // Poll for newly received SystemGraph snapshots (called by UI thread):
+  bool PollSystemGraph(omg::SystemGraph& out_graph);
+  bool has_system_graph() const { return has_system_graph_.load(); }
+
   void SendPing();
 
   double ping_ms() const { return ping_ms_.load(); }
@@ -70,6 +78,11 @@ class VisualizerClient {
   std::thread worker_thread_;
 
   LockFreeRingBuffer<DummyTelemetryPayload, 256> telemetry_inbox_;
+
+  mutable std::mutex system_graph_mutex_;
+  SystemGraphSnapshotPayload latest_system_graph_;
+  std::atomic<bool> has_new_system_graph_{false};
+  std::atomic<bool> has_system_graph_{false};
 
   std::atomic<double> ping_ms_{0.0};
   std::atomic<uint64_t> total_packets_received_{0};

@@ -11,6 +11,8 @@
 #include <chrono>
 #include <spdlog/spdlog.h>
 
+#include "core/system_graph.h"
+
 namespace omg::net {
 
 namespace {
@@ -102,6 +104,19 @@ std::vector<DummyTelemetryPayload> VisualizerClient::ConsumeReceivedTelemetry() 
     list.push_back(std::move(item));
   }
   return list;
+}
+
+bool VisualizerClient::PollSystemGraph(omg::SystemGraph& out_graph) {
+  if (!has_new_system_graph_.exchange(false)) {
+    return false;
+  }
+  SystemGraphSnapshotPayload copy;
+  {
+    std::lock_guard<std::mutex> lock(system_graph_mutex_);
+    copy = latest_system_graph_;
+  }
+  out_graph.FromSnapshot(copy);
+  return true;
 }
 
 void VisualizerClient::SendPing() {
@@ -248,6 +263,18 @@ bool VisualizerClient::ProcessIncomingStreamData(std::vector<uint8_t>& recv_buff
       case MessageType::DummyTelemetry: {
         DummyTelemetryPayload telemetry = DummyTelemetryPayload::FromJson(payload_json);
         telemetry_inbox_.Push(std::move(telemetry));
+        break;
+      }
+      case MessageType::SystemGraphSnapshot: {
+        SystemGraphSnapshotPayload snapshot = SystemGraphSnapshotPayload::FromJson(payload_json);
+        spdlog::info("VisualizerClient: Received SystemGraphSnapshot for scene '{}' ({} systems)",
+                     snapshot.scene_name, snapshot.nodes.size());
+        {
+          std::lock_guard<std::mutex> lock(system_graph_mutex_);
+          latest_system_graph_ = std::move(snapshot);
+        }
+        has_new_system_graph_.store(true);
+        has_system_graph_.store(true);
         break;
       }
       case MessageType::Pong: {

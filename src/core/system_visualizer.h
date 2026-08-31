@@ -21,7 +21,7 @@ class SystemVisualizer {
   SystemVisualizer() = default;
   ~SystemVisualizer() = default;
 
-  void Render(const omg::SystemGraph& graph, bool* is_open = nullptr);
+  void Render(const omg::SystemGraph& graph, bool is_connected = true, bool* is_open = nullptr);
 
  private:
   int selected_system_idx_{-1};

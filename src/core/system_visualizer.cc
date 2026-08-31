@@ -29,7 +29,7 @@ bool StringContainsCaseInsensitive(std::string_view str, std::string_view query)
 
 }  // namespace
 
-void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open) {
+void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool is_connected, bool* is_open) {
   if (is_open && !*is_open) {
     return;
   }
@@ -41,12 +41,20 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
   }
 
   // Header status banner
-  if (graph.system_count() == 0) {
-    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "[No Systems Loaded]");
-  } else if (graph.is_valid_dag()) {
-    ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.3f, 1.0f), "[✓ Valid DAG]");
+  if (is_connected) {
+    if (graph.system_count() == 0) {
+      ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.25f, 1.0f), "[Connected - Waiting for System Graph]");
+    } else if (graph.is_valid_dag()) {
+      ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.3f, 1.0f), "[Live Connected - ✓ Valid DAG]");
+    } else {
+      ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "[Live Connected - ⚠ Cycle Detected!]");
+    }
   } else {
-    ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "[⚠ Cycle Detected!]");
+    if (graph.system_count() > 0) {
+      ImGui::TextColored(ImVec4(0.95f, 0.75f, 0.25f, 1.0f), "[Disconnected - Showing Cached State]");
+    } else {
+      ImGui::TextColored(ImVec4(0.6f, 0.6f, 0.65f, 1.0f), "[Disconnected - No Systems Loaded]");
+    }
   }
   ImGui::SameLine();
   ImGui::Text("| Total Systems: %zu", graph.system_count());

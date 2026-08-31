@@ -28,14 +28,6 @@
 #include "net/connection_visualizer.h"
 #include "net/discovery_listener.h"
 #include "net/visualizer_client.h"
-#include "sys/collide.h"
-#include "sys/despawn.h"
-#include "sys/move.h"
-#include "sys/render.h"
-#include "sys/score.h"
-#include "sys/spawn.h"
-#include "sys/state.h"
-#include "sys/sync.h"
 
 int main(int argc, char* argv[]) {
 #ifdef _DEBUG
@@ -80,21 +72,11 @@ int main(int argc, char* argv[]) {
   ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
   ImGui_ImplSDLRenderer2_Init(renderer);
 
-  // Initialize EnTT registry
+  // Initialize EnTT registry (for local/deserialized entity view)
   entt::registry registry;
 
-  // Initialize System Graph
+  // Initialize System Graph (populated live over socket from entt_dino)
   omg::SystemGraph system_graph;
-  std::vector<std::unique_ptr<omg::BaseSystem>> systems;
-  systems.push_back(std::make_unique<systems::Score>());
-  systems.push_back(std::make_unique<systems::Spawn>());
-  systems.push_back(std::make_unique<systems::Despawn>());
-  systems.push_back(std::make_unique<systems::Move>());
-  systems.push_back(std::make_unique<systems::Collide>());
-  systems.push_back(std::make_unique<systems::State>());
-  systems.push_back(std::make_unique<systems::Sync>());
-  systems.push_back(std::make_unique<systems::Render>(nullptr));
-  system_graph.BuildGraph(systems);
 
   // Network Discovery & Client
   omg::net::DiscoveryListener discovery_listener;
@@ -113,7 +95,9 @@ int main(int argc, char* argv[]) {
   bool show_entity_inspector_window = false;
   bool show_system_order_window = false;
 
+  bool was_connected = false;
   bool running = true;
+
   while (running) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -132,6 +116,17 @@ int main(int argc, char* argv[]) {
     ImGui_ImplSDLRenderer2_NewFrame();
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
+
+    // Connection edge detection & telemetry consumption
+    bool is_connected = visualizer_client.IsConnected();
+    if (is_connected && !was_connected) {
+      // Automatically open System Execution Order window upon establishing connection
+      show_system_order_window = true;
+    }
+    was_connected = is_connected;
+
+    // Ingest any updated SystemGraph snapshot from the network stream
+    visualizer_client.PollSystemGraph(system_graph);
 
     // Main Control Bar
     if (ImGui::BeginMainMenuBar()) {
@@ -157,7 +152,7 @@ int main(int argc, char* argv[]) {
       entity_visualizer.Render(registry, &show_entity_inspector_window);
     }
     if (show_system_order_window) {
-      system_visualizer.Render(system_graph, &show_system_order_window);
+      system_visualizer.Render(system_graph, is_connected, &show_system_order_window);
     }
 
     // Rendering
