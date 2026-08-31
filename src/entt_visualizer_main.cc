@@ -21,25 +21,6 @@
 #include <imgui_impl_sdl2.h>
 #include <imgui_impl_sdlrenderer2.h>
 
-#include "comp/game/dark.h"
-#include "comp/game/highscore.h"
-#include "comp/game/score.h"
-#include "comp/game/speed.h"
-#include "comp/game/state.h"
-#include "comp/graphics/animation.h"
-#include "comp/graphics/bounds.h"
-#include "comp/graphics/sprite.h"
-#include "comp/graphics/transform.h"
-#include "comp/identifiers/cloud.h"
-#include "comp/identifiers/dino.h"
-#include "comp/identifiers/enemy.h"
-#include "comp/identifiers/floor.h"
-#include "comp/identifiers/moon.h"
-#include "comp/identifiers/star.h"
-#include "comp/physics/collider.h"
-#include "comp/physics/gravity.h"
-#include "comp/physics/rigid_body.h"
-#include "comp/physics/transform.h"
 #include "core/entity_visualizer.h"
 #include "core/sparse_set_visualizer.h"
 #include "core/system_graph.h"
@@ -52,69 +33,6 @@
 #include "sys/spawn.h"
 #include "sys/state.h"
 #include "sys/sync.h"
-
-namespace {
-
-void PopulateSampleRegistry(entt::registry& registry) {
-  // 1. Dino entity
-  auto dino = registry.create();
-  registry.emplace<components::identifiers::Dino>(dino);
-  registry.emplace<components::physics::Transform>(dino, SDL_Rect{64, 192, 44, 47});
-  registry.emplace<components::physics::RigidBody>(dino, vf2d{0.0, 0.0}, vf2d{0.0, 0.0});
-  registry.emplace<components::physics::Collider>(dino, SDL_Rect{64, 192, 44, 47});
-  registry.emplace<components::physics::Gravity>(dino, vf2d{0.0, 980.0});
-  registry.emplace<components::graphics::Transform>(dino, SDL_Rect{64, 192, 44, 47});
-  registry.emplace<components::graphics::Bounds>(dino, SDL_Rect{64, 192, 44, 47});
-
-  // 2. Floor tiles
-  for (int i = 0; i < 3; ++i) {
-    auto floor = registry.create();
-    registry.emplace<components::identifiers::Floor>(floor);
-    registry.emplace<components::physics::Transform>(floor, SDL_Rect{i * 600, 200, 600, 16});
-    registry.emplace<components::physics::Collider>(floor, SDL_Rect{i * 600, 200, 600, 16});
-    registry.emplace<components::graphics::Transform>(floor, SDL_Rect{i * 600, 200, 600, 16});
-  }
-
-  // 3. Enemy obstacles
-  auto enemy1 = registry.create();
-  registry.emplace<components::identifiers::Enemy>(enemy1);
-  registry.emplace<components::physics::Transform>(enemy1, SDL_Rect{850, 200, 17, 35});
-  registry.emplace<components::physics::Collider>(enemy1, SDL_Rect{850, 200, 17, 35});
-  registry.emplace<components::graphics::Transform>(enemy1, SDL_Rect{850, 200, 17, 35});
-
-  auto enemy2 = registry.create();
-  registry.emplace<components::identifiers::Enemy>(enemy2);
-  registry.emplace<components::physics::Transform>(enemy2, SDL_Rect{1200, 200, 34, 35});
-  registry.emplace<components::physics::Collider>(enemy2, SDL_Rect{1200, 200, 34, 35});
-  registry.emplace<components::graphics::Transform>(enemy2, SDL_Rect{1200, 200, 34, 35});
-
-  // 4. Background scenery
-  for (int i = 0; i < 2; ++i) {
-    auto cloud = registry.create();
-    registry.emplace<components::identifiers::Cloud>(cloud);
-    registry.emplace<components::physics::Transform>(cloud, SDL_Rect{200 + i * 400, 60 + i * 20, 46, 13});
-    registry.emplace<components::graphics::Transform>(cloud, SDL_Rect{200 + i * 400, 60 + i * 20, 46, 13});
-  }
-
-  auto star = registry.create();
-  registry.emplace<components::identifiers::Star>(star);
-  registry.emplace<components::physics::Transform>(star, SDL_Rect{500, 40, 9, 9});
-  registry.emplace<components::graphics::Transform>(star, SDL_Rect{500, 40, 9, 9});
-
-  auto moon = registry.create();
-  registry.emplace<components::identifiers::Moon>(moon);
-  registry.emplace<components::physics::Transform>(moon, SDL_Rect{750, 30, 20, 40});
-  registry.emplace<components::graphics::Transform>(moon, SDL_Rect{750, 30, 20, 40});
-
-  // 5. Game state entities
-  auto state_ent = registry.create();
-  registry.emplace<components::game::Score>(state_ent, 250u);
-  registry.emplace<components::game::Highscore>(state_ent, 1000u);
-  registry.emplace<components::game::Speed>(state_ent, 6.0);
-  registry.emplace<components::game::State>(state_ent, "running");
-}
-
-}  // namespace
 
 int main(int argc, char* argv[]) {
 #ifdef _DEBUG
@@ -159,9 +77,8 @@ int main(int argc, char* argv[]) {
   ImGui_ImplSDL2_InitForSDLRenderer(window, renderer);
   ImGui_ImplSDLRenderer2_Init(renderer);
 
-  // Initialize EnTT registry and populate initial simulation state
+  // Initialize EnTT registry
   entt::registry registry;
-  PopulateSampleRegistry(registry);
 
   // Initialize System Graph
   omg::SystemGraph system_graph;
