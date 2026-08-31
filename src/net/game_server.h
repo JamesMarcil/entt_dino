@@ -11,7 +11,6 @@
 
 #include "net/discovery_broadcaster.h"
 #include "net/packet.h"
-#include "net/ring_buffer.h"
 #include "net/socket.h"
 
 #include <atomic>
@@ -37,15 +36,10 @@ class GameServer {
   void Stop();
   bool IsRunning() const { return running_.load(); }
 
-  // Lock-free publishing from game loop (0ms wait, non-blocking):
-  void PublishTelemetry(uint64_t frame_number,
-                        double elapsed_seconds,
-                        uint32_t fps,
-                        uint32_t active_entities,
-                        const std::string& scene_name,
-                        const std::string& dummy_message = "EnTT Heartbeat OK");
-
   void PublishSystemGraph(const SystemGraphSnapshotPayload& snapshot);
+  void UpdateDiscoveryMetadata(const std::string& scene_name,
+                               uint32_t active_entities,
+                               double elapsed_seconds);
 
   bool IsClientConnected() const { return client_connected_.load(); }
   uint16_t listening_port() const { return listening_port_; }
@@ -67,16 +61,12 @@ class GameServer {
   std::atomic<bool> client_connected_{false};
   std::thread worker_thread_;
 
-  LockFreeRingBuffer<DummyTelemetryPayload, 128> telemetry_outbox_;
-
   mutable std::mutex snapshot_mutex_;
   SystemGraphSnapshotPayload cached_system_graph_;
   std::atomic<bool> has_pending_system_graph_send_{false};
 
   mutable std::mutex client_info_mutex_;
   std::string connected_client_ip_;
-
-  std::atomic<uint64_t> sequence_counter_{0};
 };
 
 }  // namespace omg::net

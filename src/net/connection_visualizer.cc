@@ -20,16 +20,7 @@ void ConnectionVisualizer::Render(DiscoveryListener& listener, VisualizerClient&
     return;
   }
 
-  // Consume any newly arrived telemetry packets from the lock-free inbox
-  std::vector<DummyTelemetryPayload> new_packets = client.ConsumeReceivedTelemetry();
-  for (auto& pkt : new_packets) {
-    telemetry_history_.push_front(std::move(pkt));
-    if (telemetry_history_.size() > kMaxTelemetryHistory) {
-      telemetry_history_.pop_back();
-    }
-  }
-
-  ImGui::SetNextWindowSize(ImVec2(880, 680), ImGuiCond_FirstUseEver);
+  ImGui::SetNextWindowSize(ImVec2(880, 520), ImGuiCond_FirstUseEver);
   if (!ImGui::Begin("Network Connection", is_open)) {
     ImGui::End();
     return;
@@ -44,10 +35,6 @@ void ConnectionVisualizer::Render(DiscoveryListener& listener, VisualizerClient&
 
   if (ImGui::CollapsingHeader("Manual Connection", ImGuiTreeNodeFlags_DefaultOpen)) {
     RenderManualConnectionForm(client);
-  }
-
-  if (ImGui::CollapsingHeader("Live Dummy Telemetry Stream", ImGuiTreeNodeFlags_DefaultOpen)) {
-    RenderTelemetryStream(client);
   }
 
   ImGui::End();
@@ -199,64 +186,6 @@ void ConnectionVisualizer::RenderManualConnectionForm(VisualizerClient& client) 
     if (connecting) {
       ImGui::EndDisabled();
     }
-  }
-}
-
-void ConnectionVisualizer::RenderTelemetryStream(VisualizerClient& client) {
-  ImGui::Checkbox("Auto-scroll", &auto_scroll_);
-  ImGui::SameLine();
-  if (ImGui::Button("Clear Telemetry Log")) {
-    telemetry_history_.clear();
-  }
-
-  if (ImGui::BeginTable("TelemetryStreamTable", 7,
-                        ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY,
-                        ImVec2(0, 240))) {
-    ImGui::TableSetupColumn("Seq", ImGuiTableColumnFlags_WidthFixed, 60.0f);
-    ImGui::TableSetupColumn("Time (s)", ImGuiTableColumnFlags_WidthFixed, 75.0f);
-    ImGui::TableSetupColumn("Frame", ImGuiTableColumnFlags_WidthFixed, 70.0f);
-    ImGui::TableSetupColumn("FPS", ImGuiTableColumnFlags_WidthFixed, 50.0f);
-    ImGui::TableSetupColumn("Entities", ImGuiTableColumnFlags_WidthFixed, 65.0f);
-    ImGui::TableSetupColumn("Message", ImGuiTableColumnFlags_WidthFixed, 180.0f);
-    ImGui::TableSetupColumn("Extra Data Preview", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableHeadersRow();
-
-    if (telemetry_history_.empty()) {
-      ImGui::TableNextRow();
-      ImGui::TableSetColumnIndex(0);
-      ImGui::TextDisabled("No telemetry received yet. Connect to entt_dino to begin streaming.");
-    } else {
-      for (const auto& item : telemetry_history_) {
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::Text("#%llu", static_cast<unsigned long long>(item.sequence_id));
-
-        ImGui::TableSetColumnIndex(1);
-        ImGui::Text("%.2f", item.elapsed_seconds);
-
-        ImGui::TableSetColumnIndex(2);
-        ImGui::Text("#%llu", static_cast<unsigned long long>(item.frame_number));
-
-        ImGui::TableSetColumnIndex(3);
-        ImGui::Text("%u", item.fps);
-
-        ImGui::TableSetColumnIndex(4);
-        ImGui::Text("%u", item.entity_count);
-
-        ImGui::TableSetColumnIndex(5);
-        ImGui::Text("%s", item.dummy_message.c_str());
-
-        ImGui::TableSetColumnIndex(6);
-        std::string extra_str = item.extra_debug_data.empty() ? "{}" : item.extra_debug_data.dump();
-        ImGui::TextUnformatted(extra_str.c_str());
-      }
-    }
-
-    if (auto_scroll_ && ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) {
-      ImGui::SetScrollHereY(1.0f);
-    }
-
-    ImGui::EndTable();
   }
 }
 

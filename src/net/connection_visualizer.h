@@ -13,8 +13,6 @@
 #include "net/packet.h"
 #include "net/visualizer_client.h"
 
-#include <array>
-#include <deque>
 #include <string>
 #include <vector>
 
@@ -31,16 +29,10 @@ class ConnectionVisualizer {
   void RenderSummaryBar(VisualizerClient& client);
   void RenderDiscoveredClientsTable(DiscoveryListener& listener, VisualizerClient& client);
   void RenderManualConnectionForm(VisualizerClient& client);
-  void RenderTelemetryStream(VisualizerClient& client);
 
   char host_input_buf_[128]{"127.0.0.1"};
   int port_input_{kDefaultServerPort};
-  bool auto_scroll_{true};
   bool auto_discover_active_{true};
-
-  // Recent history of received dummy telemetry packets
-  std::deque<DummyTelemetryPayload> telemetry_history_;
-  static constexpr size_t kMaxTelemetryHistory = 100;
 };
 
 }  // namespace omg::net

@@ -72,33 +72,6 @@ HandshakeResponsePayload HandshakeResponsePayload::FromJson(const nlohmann::json
   return p;
 }
 
-nlohmann::json DummyTelemetryPayload::ToJson() const {
-  return nlohmann::json{
-      {"sequence_id", sequence_id},
-      {"frame_number", frame_number},
-      {"elapsed_seconds", elapsed_seconds},
-      {"fps", fps},
-      {"entity_count", entity_count},
-      {"component_pools", component_pools},
-      {"dummy_message", dummy_message},
-      {"extra_debug_data", extra_debug_data}};
-}
-
-DummyTelemetryPayload DummyTelemetryPayload::FromJson(const nlohmann::json& j) {
-  DummyTelemetryPayload p;
-  p.sequence_id = j.value("sequence_id", 0ull);
-  p.frame_number = j.value("frame_number", 0ull);
-  p.elapsed_seconds = j.value("elapsed_seconds", 0.0);
-  p.fps = j.value("fps", 0u);
-  p.entity_count = j.value("entity_count", 0u);
-  p.component_pools = j.value("component_pools", 0u);
-  p.dummy_message = j.value("dummy_message", "");
-  if (j.contains("extra_debug_data")) {
-    p.extra_debug_data = j["extra_debug_data"];
-  }
-  return p;
-}
-
 nlohmann::json SystemDependencyDto::ToJson() const {
   return nlohmann::json{
       {"system_index", system_index},

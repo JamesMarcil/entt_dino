@@ -10,7 +10,6 @@
 #define ENTT_DINO_SRC_NET_VISUALIZER_CLIENT_H_
 
 #include "net/packet.h"
-#include "net/ring_buffer.h"
 #include "net/socket.h"
 
 #include <atomic>
@@ -51,9 +50,6 @@ class VisualizerClient {
   ConnectionState state() const { return state_.load(); }
   bool IsConnected() const { return state_.load() == ConnectionState::Connected; }
 
-  // Consume received telemetry from the lock-free inbox (called by UI thread):
-  std::vector<DummyTelemetryPayload> ConsumeReceivedTelemetry();
-
   // Poll for newly received SystemGraph snapshots (called by UI thread):
   bool PollSystemGraph(omg::SystemGraph& out_graph);
   bool has_system_graph() const { return has_system_graph_.load(); }
@@ -76,8 +72,6 @@ class VisualizerClient {
   std::atomic<ConnectionState> state_{ConnectionState::Disconnected};
   std::atomic<bool> worker_running_{false};
   std::thread worker_thread_;
-
-  LockFreeRingBuffer<DummyTelemetryPayload, 256> telemetry_inbox_;
 
   mutable std::mutex system_graph_mutex_;
   SystemGraphSnapshotPayload latest_system_graph_;

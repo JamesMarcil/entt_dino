@@ -212,10 +212,8 @@ void scenes::Dinosaur::Update(const double dt) {
 
   if (game_) {
     size_t entity_count = entity_manager_.registry()->storage<entt::entity>().size();
-    game_->game_server().PublishTelemetry(
-        0, SDL_GetTicks() / 1000.0, game_->fps(),
-        static_cast<uint32_t>(entity_count), "Dinosaur",
-        "EnTT Dino Simulation Heartbeat");
+    game_->game_server().UpdateDiscoveryMetadata(
+        "Dinosaur", static_cast<uint32_t>(entity_count), SDL_GetTicks() / 1000.0);
   }
 }
 

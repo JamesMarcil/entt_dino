@@ -51,20 +51,6 @@ struct HandshakeResponsePayload {
   static HandshakeResponsePayload FromJson(const nlohmann::json& j);
 };
 
-struct DummyTelemetryPayload {
-  uint64_t sequence_id{0};
-  uint64_t frame_number{0};
-  double elapsed_seconds{0.0};
-  uint32_t fps{0};
-  uint32_t entity_count{0};
-  uint32_t component_pools{0};
-  std::string dummy_message;
-  nlohmann::json extra_debug_data;
-
-  nlohmann::json ToJson() const;
-  static DummyTelemetryPayload FromJson(const nlohmann::json& j);
-};
-
 struct SystemDependencyDto {
   size_t system_index{0};
   std::string system_name;

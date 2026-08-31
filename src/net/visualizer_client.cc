@@ -97,15 +97,6 @@ void VisualizerClient::Disconnect() {
   spdlog::info("VisualizerClient disconnected");
 }
 
-std::vector<DummyTelemetryPayload> VisualizerClient::ConsumeReceivedTelemetry() {
-  std::vector<DummyTelemetryPayload> list;
-  DummyTelemetryPayload item;
-  while (telemetry_inbox_.Pop(item)) {
-    list.push_back(std::move(item));
-  }
-  return list;
-}
-
 bool VisualizerClient::PollSystemGraph(omg::SystemGraph& out_graph) {
   if (!has_new_system_graph_.exchange(false)) {
     return false;
@@ -258,11 +249,6 @@ bool VisualizerClient::ProcessIncomingStreamData(std::vector<uint8_t>& recv_buff
         HandshakeResponsePayload resp = HandshakeResponsePayload::FromJson(payload_json);
         spdlog::info("VisualizerClient: Handshake accepted by server '{}' (Session: {})",
                      resp.server_name, resp.session_id);
-        break;
-      }
-      case MessageType::DummyTelemetry: {
-        DummyTelemetryPayload telemetry = DummyTelemetryPayload::FromJson(payload_json);
-        telemetry_inbox_.Push(std::move(telemetry));
         break;
       }
       case MessageType::SystemGraphSnapshot: {

@@ -78,41 +78,21 @@ void GameServer::Stop() {
   spdlog::info("GameServer stopped");
 }
 
-void GameServer::PublishTelemetry(uint64_t frame_number,
-                                  double elapsed_seconds,
-                                  uint32_t fps,
-                                  uint32_t active_entities,
-                                  const std::string& scene_name,
-                                  const std::string& dummy_message) {
-  // Update UDP discovery metadata
-  broadcaster_.UpdateMetadata(scene_name, active_entities, elapsed_seconds);
-
-  // If a client is connected, push telemetry to the lock-free outbox
-  if (client_connected_.load(std::memory_order_relaxed)) {
-    DummyTelemetryPayload payload;
-    payload.sequence_id = ++sequence_counter_;
-    payload.frame_number = frame_number;
-    payload.elapsed_seconds = elapsed_seconds;
-    payload.fps = fps;
-    payload.entity_count = active_entities;
-    payload.component_pools = 19;
-    payload.dummy_message = dummy_message;
-
-    // Simulation extra data for preview
-    payload.extra_debug_data = {
-        {"scene", scene_name},
-        {"timestamp_ms", GetCurrentTimeMs()}};
-
-    telemetry_outbox_.Push(std::move(payload));
-  }
-}
-
 void GameServer::PublishSystemGraph(const SystemGraphSnapshotPayload& snapshot) {
+  broadcaster_.UpdateMetadata(snapshot.scene_name,
+                             static_cast<uint32_t>(snapshot.nodes.size()),
+                             snapshot.timestamp);
   {
     std::lock_guard<std::mutex> lock(snapshot_mutex_);
     cached_system_graph_ = snapshot;
   }
   has_pending_system_graph_send_.store(true);
+}
+
+void GameServer::UpdateDiscoveryMetadata(const std::string& scene_name,
+                                         uint32_t active_entities,
+                                         double elapsed_seconds) {
+  broadcaster_.UpdateMetadata(scene_name, active_entities, elapsed_seconds);
 }
 
 std::string GameServer::connected_client_ip() const {
@@ -170,23 +150,7 @@ void GameServer::HandleClientConnection() {
       }
     }
 
-    // 2. Send all pending telemetry from the lock-free outbox
-    DummyTelemetryPayload telemetry_item;
-    while (telemetry_outbox_.Pop(telemetry_item)) {
-      std::vector<uint8_t> packet = PacketCodec::EncodePacket(
-          MessageType::DummyTelemetry, telemetry_item.ToJson());
-
-      int sent = client_stream_.Send(packet.data(), packet.size());
-      if (sent <= 0) {
-        spdlog::warn("GameServer: Client disconnected during telemetry send");
-        client_connected_.store(false);
-        break;
-      }
-    }
-
-    if (!client_connected_.load()) break;
-
-    // 3. Read incoming commands from client (Ping, Handshake, Disconnect)
+    // 2. Read incoming commands from client (Ping, Handshake, Disconnect)
     int bytes_read = client_stream_.Recv(read_chunk, sizeof(read_chunk));
     if (bytes_read > 0) {
       recv_accum.insert(recv_accum.end(), read_chunk, read_chunk + bytes_read);
@@ -212,7 +176,7 @@ void GameServer::HandleClientConnection() {
       }
     }
 
-    // Sleep briefly to yield CPU (streaming at ~60 Hz tick)
+    // Sleep briefly to yield CPU
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
 
@@ -224,10 +188,6 @@ void GameServer::HandleClientConnection() {
     std::lock_guard<std::mutex> lock(client_info_mutex_);
     connected_client_ip_.clear();
   }
-
-  // Drain stale outbox
-  DummyTelemetryPayload stale;
-  while (telemetry_outbox_.Pop(stale)) {}
 
   spdlog::info("GameServer: Client session terminated, ready for new connections");
 }

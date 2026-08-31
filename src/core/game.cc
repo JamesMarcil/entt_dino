@@ -77,11 +77,9 @@ void omg::Game::Run() {
       accumulator -= kMSPerUpdate;
     }
 
-    // Publish telemetry to connected visualizer profilers via lock-free outbox
-    game_server_.PublishTelemetry(
-        frame_count_, kCurrentTime / 1000.0, fps_,
-        0, scene ? scene->name() : "None",
-        "EnTT Dino Simulation Heartbeat");
+    if (scene) {
+      game_server_.UpdateDiscoveryMetadata(scene->name(), 0, kCurrentTime / 1000.0);
+    }
 
     // Render as often as possible
     scene->Render(kFrameTime);
