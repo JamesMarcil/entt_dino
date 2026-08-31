@@ -31,6 +31,9 @@ void omg::EntityManager::AddRenderSystem(
 
 void omg::EntityManager::RebuildSystemGraph() {
   system_graph_.BuildGraph(update_systems_);
+  if (game_) {
+    game_->game_server().PublishSystemGraph(system_graph_.ToSnapshot());
+  }
 }
 
 void omg::EntityManager::OnUpdate(const double dt) {

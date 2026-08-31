@@ -45,6 +45,8 @@ class GameServer {
                         const std::string& scene_name,
                         const std::string& dummy_message = "EnTT Heartbeat OK");
 
+  void PublishSystemGraph(const SystemGraphSnapshotPayload& snapshot);
+
   bool IsClientConnected() const { return client_connected_.load(); }
   uint16_t listening_port() const { return listening_port_; }
   std::string connected_client_ip() const;
@@ -66,6 +68,10 @@ class GameServer {
   std::thread worker_thread_;
 
   LockFreeRingBuffer<DummyTelemetryPayload, 128> telemetry_outbox_;
+
+  mutable std::mutex snapshot_mutex_;
+  SystemGraphSnapshotPayload cached_system_graph_;
+  std::atomic<bool> has_pending_system_graph_send_{false};
 
   mutable std::mutex client_info_mutex_;
   std::string connected_client_ip_;

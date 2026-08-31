@@ -107,6 +107,14 @@ void GameServer::PublishTelemetry(uint64_t frame_number,
   }
 }
 
+void GameServer::PublishSystemGraph(const SystemGraphSnapshotPayload& snapshot) {
+  {
+    std::lock_guard<std::mutex> lock(snapshot_mutex_);
+    cached_system_graph_ = snapshot;
+  }
+  has_pending_system_graph_send_.store(true);
+}
+
 std::string GameServer::connected_client_ip() const {
   std::lock_guard<std::mutex> lock(client_info_mutex_);
   return connected_client_ip_;
@@ -146,7 +154,23 @@ void GameServer::HandleClientConnection() {
   uint8_t read_chunk[4096];
 
   while (running_.load() && client_connected_.load()) {
-    // 1. Send all pending telemetry from the lock-free outbox
+    // 1. Check for pending SystemGraph snapshot to send
+    if (has_pending_system_graph_send_.exchange(false)) {
+      std::vector<uint8_t> snap_packet;
+      {
+        std::lock_guard<std::mutex> lock(snapshot_mutex_);
+        snap_packet = PacketCodec::EncodePacket(
+            MessageType::SystemGraphSnapshot, cached_system_graph_.ToJson());
+      }
+      int sent = client_stream_.Send(snap_packet.data(), snap_packet.size());
+      if (sent <= 0) {
+        spdlog::warn("GameServer: Client disconnected during system graph send");
+        client_connected_.store(false);
+        break;
+      }
+    }
+
+    // 2. Send all pending telemetry from the lock-free outbox
     DummyTelemetryPayload telemetry_item;
     while (telemetry_outbox_.Pop(telemetry_item)) {
       std::vector<uint8_t> packet = PacketCodec::EncodePacket(
@@ -162,7 +186,7 @@ void GameServer::HandleClientConnection() {
 
     if (!client_connected_.load()) break;
 
-    // 2. Read incoming commands from client (Ping, Handshake, Disconnect)
+    // 3. Read incoming commands from client (Ping, Handshake, Disconnect)
     int bytes_read = client_stream_.Recv(read_chunk, sizeof(read_chunk));
     if (bytes_read > 0) {
       recv_accum.insert(recv_accum.end(), read_chunk, read_chunk + bytes_read);
@@ -241,6 +265,16 @@ bool GameServer::ProcessIncomingClientData(std::vector<uint8_t>& recv_buffer) {
         std::vector<uint8_t> resp_packet = PacketCodec::EncodePacket(
             MessageType::HandshakeResponse, resp.ToJson());
         client_stream_.Send(resp_packet.data(), resp_packet.size());
+
+        // Immediately transmit cached SystemGraph snapshot to newly connected client
+        {
+          std::lock_guard<std::mutex> lock(snapshot_mutex_);
+          if (!cached_system_graph_.nodes.empty() || !cached_system_graph_.execution_order.empty()) {
+            std::vector<uint8_t> snap_packet = PacketCodec::EncodePacket(
+                MessageType::SystemGraphSnapshot, cached_system_graph_.ToJson());
+            client_stream_.Send(snap_packet.data(), snap_packet.size());
+          }
+        }
         break;
       }
       case MessageType::Ping: {
