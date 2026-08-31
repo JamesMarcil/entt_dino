@@ -41,7 +41,9 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
   }
 
   // Header status banner
-  if (graph.is_valid_dag()) {
+  if (graph.system_count() == 0) {
+    ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "[No Systems Loaded]");
+  } else if (graph.is_valid_dag()) {
     ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.3f, 1.0f), "[✓ Valid DAG]");
   } else {
     ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "[⚠ Cycle Detected!]");
@@ -93,7 +95,7 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
       bool matches_filter = filter_str.empty() || StringContainsCaseInsensitive(node.name, filter_str);
       if (!matches_filter) {
         for (const auto& r : node.access.reads) {
-          if (StringContainsCaseInsensitive(r.name(), filter_str)) {
+          if (StringContainsCaseInsensitive(r, filter_str)) {
             matches_filter = true;
             break;
           }
@@ -101,7 +103,7 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
       }
       if (!matches_filter) {
         for (const auto& w : node.access.writes) {
-          if (StringContainsCaseInsensitive(w.name(), filter_str)) {
+          if (StringContainsCaseInsensitive(w, filter_str)) {
             matches_filter = true;
             break;
           }
@@ -119,7 +121,7 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
       // Column 1: System Name (Selectable)
       ImGui::TableSetColumnIndex(1);
       bool is_selected = (selected_system_idx_ == static_cast<int>(sys_idx));
-      std::string label = std::string(node.name);
+      std::string label = node.name;
       if (node.access.is_sync_point) {
         label += " [SYNC]";
       }
@@ -136,7 +138,7 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
         for (size_t i = 0; i < node.access.reads.size(); ++i) {
           if (i > 0) reads_summary += ", ";
           // Strip prefix namespace for concise table column
-          std::string_view full = node.access.reads[i].name();
+          std::string_view full = node.access.reads[i];
           auto last_colon = full.find_last_of(':');
           reads_summary += (last_colon != std::string_view::npos) ? full.substr(last_colon + 1) : full;
         }
@@ -151,7 +153,7 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
         std::string writes_summary;
         for (size_t i = 0; i < node.access.writes.size(); ++i) {
           if (i > 0) writes_summary += ", ";
-          std::string_view full = node.access.writes[i].name();
+          std::string_view full = node.access.writes[i];
           auto last_colon = full.find_last_of(':');
           writes_summary += (last_colon != std::string_view::npos) ? full.substr(last_colon + 1) : full;
         }
@@ -185,8 +187,7 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
 
     ImGui::Text("Selected: ");
     ImGui::SameLine();
-    ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.4f, 1.0f), "%.*s",
-                       static_cast<int>(selected_node.name.length()), selected_node.name.data());
+    ImGui::TextColored(ImVec4(1.0f, 1.0f, 0.4f, 1.0f), "%s", selected_node.name.c_str());
     ImGui::SameLine();
     ImGui::TextDisabled("(Execution Step #%zu of %zu)", exec_step, order.size());
 
@@ -197,8 +198,7 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
       } else {
         for (const auto& r : selected_node.access.reads) {
           ImGui::Bullet();
-          ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "[RO] %.*s",
-                             static_cast<int>(r.name().length()), r.name().data());
+          ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "[RO] %s", r.c_str());
         }
       }
       ImGui::TreePop();
@@ -211,8 +211,7 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
       } else {
         for (const auto& w : selected_node.access.writes) {
           ImGui::Bullet();
-          ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.25f, 1.0f), "[RW] %.*s",
-                             static_cast<int>(w.name().length()), w.name().data());
+          ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.25f, 1.0f), "[RW] %s", w.c_str());
         }
       }
       ImGui::TreePop();
@@ -225,13 +224,13 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
       } else {
         for (const auto& dep : selected_node.prerequisites) {
           ImGui::Bullet();
-          ImGui::Text("%.*s", static_cast<int>(dep.system_name.length()), dep.system_name.data());
+          ImGui::Text("%s", dep.system_name.c_str());
           if (!dep.causative_components.empty()) {
             ImGui::SameLine();
             std::string comps;
             for (size_t c = 0; c < dep.causative_components.size(); ++c) {
               if (c > 0) comps += ", ";
-              comps += dep.causative_components[c].name();
+              comps += dep.causative_components[c];
             }
             ImGui::TextDisabled("via (%s)", comps.c_str());
           }
@@ -247,13 +246,13 @@ void omg::SystemVisualizer::Render(const omg::SystemGraph& graph, bool* is_open)
       } else {
         for (const auto& dep : selected_node.dependents) {
           ImGui::Bullet();
-          ImGui::Text("%.*s", static_cast<int>(dep.system_name.length()), dep.system_name.data());
+          ImGui::Text("%s", dep.system_name.c_str());
           if (!dep.causative_components.empty()) {
             ImGui::SameLine();
             std::string comps;
             for (size_t c = 0; c < dep.causative_components.size(); ++c) {
               if (c > 0) comps += ", ";
-              comps += dep.causative_components[c].name();
+              comps += dep.causative_components[c];
             }
             ImGui::TextDisabled("via (%s)", comps.c_str());
           }

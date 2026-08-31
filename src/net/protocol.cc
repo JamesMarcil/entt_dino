@@ -20,6 +20,8 @@ std::string_view MessageTypeToString(MessageType type) {
       return "HandshakeResponse";
     case MessageType::DummyTelemetry:
       return "DummyTelemetry";
+    case MessageType::SystemGraphSnapshot:
+      return "SystemGraphSnapshot";
     case MessageType::Ping:
       return "Ping";
     case MessageType::Pong:

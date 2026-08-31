@@ -27,6 +27,7 @@ enum class MessageType : uint16_t {
   HandshakeRequest = 16,
   HandshakeResponse = 17,
   DummyTelemetry = 32,
+  SystemGraphSnapshot = 33,
   Ping = 48,
   Pong = 49,
   DisconnectNotice = 254,

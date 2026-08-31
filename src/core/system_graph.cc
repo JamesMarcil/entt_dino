@@ -10,18 +10,20 @@
 
 #include <algorithm>
 #include <queue>
+#include <string>
 #include <vector>
 
 namespace {
 
-std::vector<entt::type_info> FindCausativeComponents(
+std::vector<std::string> FindCausativeComponents(
     const omg::SystemResourceAccess& from,
     const omg::SystemResourceAccess& to) {
-  std::vector<entt::type_info> result;
+  std::vector<std::string> result;
 
   auto add_if_not_present = [&result](const entt::type_info& info) {
-    if (std::find(result.begin(), result.end(), info) == result.end()) {
-      result.push_back(info);
+    std::string name = std::string(info.name());
+    if (std::find(result.begin(), result.end(), name) == result.end()) {
+      result.push_back(std::move(name));
     }
   };
 
@@ -67,26 +69,39 @@ void omg::SystemGraph::BuildGraph(
     return;
   }
 
+  std::vector<omg::SystemResourceAccess> raw_accesses;
+  raw_accesses.reserve(systems.size());
+
   nodes_.reserve(systems.size());
   for (size_t i = 0; i < systems.size(); ++i) {
     SystemNodeInfo node;
     node.original_index = i;
-    node.name = systems[i]->name();
-    node.access = systems[i]->GetResourceAccess();
+    node.name = std::string(systems[i]->name());
+
+    omg::SystemResourceAccess access = systems[i]->GetResourceAccess();
+    node.access.is_sync_point = access.is_sync_point;
+    for (const auto& r : access.reads) {
+      node.access.reads.emplace_back(r.name());
+    }
+    for (const auto& w : access.writes) {
+      node.access.writes.emplace_back(w.name());
+    }
+
+    raw_accesses.push_back(std::move(access));
     nodes_.push_back(std::move(node));
   }
 
   entt::flow flow_builder{};
 
-  for (size_t i = 0; i < nodes_.size(); ++i) {
+  for (size_t i = 0; i < raw_accesses.size(); ++i) {
     flow_builder.bind(static_cast<entt::id_type>(i));
-    if (nodes_[i].access.is_sync_point) {
+    if (raw_accesses[i].is_sync_point) {
       flow_builder.sync();
     }
-    for (const auto& r : nodes_[i].access.reads) {
+    for (const auto& r : raw_accesses[i].reads) {
       flow_builder.ro(r.hash());
     }
-    for (const auto& w : nodes_[i].access.writes) {
+    for (const auto& w : raw_accesses[i].writes) {
       flow_builder.rw(w.hash());
     }
   }
@@ -105,7 +120,7 @@ void omg::SystemGraph::BuildGraph(
       dep.system_index = prereq_sys_idx;
       dep.system_name = nodes_[prereq_sys_idx].name;
       dep.causative_components = FindCausativeComponents(
-          nodes_[prereq_sys_idx].access, nodes_[sys_idx].access);
+          raw_accesses[prereq_sys_idx], raw_accesses[sys_idx]);
       nodes_[sys_idx].prerequisites.push_back(std::move(dep));
     }
 
@@ -116,7 +131,7 @@ void omg::SystemGraph::BuildGraph(
       dep.system_index = dep_sys_idx;
       dep.system_name = nodes_[dep_sys_idx].name;
       dep.causative_components = FindCausativeComponents(
-          nodes_[sys_idx].access, nodes_[dep_sys_idx].access);
+          raw_accesses[sys_idx], raw_accesses[dep_sys_idx]);
       nodes_[sys_idx].dependents.push_back(std::move(dep));
     }
   }
@@ -163,6 +178,83 @@ void omg::SystemGraph::BuildGraph(
         execution_order_.push_back(sys_idx);
       }
     }
+  }
+}
+
+omg::net::SystemGraphSnapshotPayload omg::SystemGraph::ToSnapshot(
+    const std::string& scene_name) const {
+  omg::net::SystemGraphSnapshotPayload snapshot;
+  snapshot.scene_name = scene_name;
+  snapshot.is_valid_dag = is_valid_dag_;
+  snapshot.execution_order = execution_order_;
+
+  snapshot.nodes.reserve(nodes_.size());
+  for (const auto& node : nodes_) {
+    omg::net::SystemNodeDto dto;
+    dto.original_index = node.original_index;
+    dto.name = node.name;
+    dto.is_sync_point = node.access.is_sync_point;
+    dto.reads = node.access.reads;
+    dto.writes = node.access.writes;
+
+    dto.prerequisites.reserve(node.prerequisites.size());
+    for (const auto& p : node.prerequisites) {
+      omg::net::SystemDependencyDto dep_dto;
+      dep_dto.system_index = p.system_index;
+      dep_dto.system_name = p.system_name;
+      dep_dto.causative_components = p.causative_components;
+      dto.prerequisites.push_back(std::move(dep_dto));
+    }
+
+    dto.dependents.reserve(node.dependents.size());
+    for (const auto& d : node.dependents) {
+      omg::net::SystemDependencyDto dep_dto;
+      dep_dto.system_index = d.system_index;
+      dep_dto.system_name = d.system_name;
+      dep_dto.causative_components = d.causative_components;
+      dto.dependents.push_back(std::move(dep_dto));
+    }
+
+    snapshot.nodes.push_back(std::move(dto));
+  }
+
+  return snapshot;
+}
+
+void omg::SystemGraph::FromSnapshot(
+    const omg::net::SystemGraphSnapshotPayload& snapshot) {
+  nodes_.clear();
+  execution_order_ = snapshot.execution_order;
+  is_valid_dag_ = snapshot.is_valid_dag;
+
+  nodes_.reserve(snapshot.nodes.size());
+  for (const auto& dto : snapshot.nodes) {
+    SystemNodeInfo node;
+    node.original_index = dto.original_index;
+    node.name = dto.name;
+    node.access.is_sync_point = dto.is_sync_point;
+    node.access.reads = dto.reads;
+    node.access.writes = dto.writes;
+
+    node.prerequisites.reserve(dto.prerequisites.size());
+    for (const auto& p : dto.prerequisites) {
+      SystemDependencyInfo dep;
+      dep.system_index = p.system_index;
+      dep.system_name = p.system_name;
+      dep.causative_components = p.causative_components;
+      node.prerequisites.push_back(std::move(dep));
+    }
+
+    node.dependents.reserve(dto.dependents.size());
+    for (const auto& d : dto.dependents) {
+      SystemDependencyInfo dep;
+      dep.system_index = d.system_index;
+      dep.system_name = d.system_name;
+      dep.causative_components = d.causative_components;
+      node.dependents.push_back(std::move(dep));
+    }
+
+    nodes_.push_back(std::move(node));
   }
 }
 

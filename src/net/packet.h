@@ -65,6 +65,40 @@ struct DummyTelemetryPayload {
   static DummyTelemetryPayload FromJson(const nlohmann::json& j);
 };
 
+struct SystemDependencyDto {
+  size_t system_index{0};
+  std::string system_name;
+  std::vector<std::string> causative_components;
+
+  nlohmann::json ToJson() const;
+  static SystemDependencyDto FromJson(const nlohmann::json& j);
+};
+
+struct SystemNodeDto {
+  size_t original_index{0};
+  std::string name;
+  bool is_sync_point{false};
+  std::vector<std::string> reads;
+  std::vector<std::string> writes;
+  std::vector<SystemDependencyDto> prerequisites;
+  std::vector<SystemDependencyDto> dependents;
+
+  nlohmann::json ToJson() const;
+  static SystemNodeDto FromJson(const nlohmann::json& j);
+};
+
+struct SystemGraphSnapshotPayload {
+  uint64_t sequence_id{0};
+  double timestamp{0.0};
+  std::string scene_name{"Dinosaur"};
+  bool is_valid_dag{true};
+  std::vector<size_t> execution_order;
+  std::vector<SystemNodeDto> nodes;
+
+  nlohmann::json ToJson() const;
+  static SystemGraphSnapshotPayload FromJson(const nlohmann::json& j);
+};
+
 struct PingPayload {
   uint64_t client_timestamp_ms{0};
 

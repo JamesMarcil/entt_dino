@@ -99,6 +99,97 @@ DummyTelemetryPayload DummyTelemetryPayload::FromJson(const nlohmann::json& j) {
   return p;
 }
 
+nlohmann::json SystemDependencyDto::ToJson() const {
+  return nlohmann::json{
+      {"system_index", system_index},
+      {"system_name", system_name},
+      {"causative_components", causative_components}};
+}
+
+SystemDependencyDto SystemDependencyDto::FromJson(const nlohmann::json& j) {
+  SystemDependencyDto p;
+  p.system_index = j.value("system_index", 0ull);
+  p.system_name = j.value("system_name", "");
+  p.causative_components = j.value("causative_components", std::vector<std::string>{});
+  return p;
+}
+
+nlohmann::json SystemNodeDto::ToJson() const {
+  nlohmann::json prereqs = nlohmann::json::array();
+  for (const auto& item : prerequisites) {
+    prereqs.push_back(item.ToJson());
+  }
+
+  nlohmann::json deps = nlohmann::json::array();
+  for (const auto& item : dependents) {
+    deps.push_back(item.ToJson());
+  }
+
+  return nlohmann::json{
+      {"original_index", original_index},
+      {"name", name},
+      {"is_sync_point", is_sync_point},
+      {"reads", reads},
+      {"writes", writes},
+      {"prerequisites", prereqs},
+      {"dependents", deps}};
+}
+
+SystemNodeDto SystemNodeDto::FromJson(const nlohmann::json& j) {
+  SystemNodeDto p;
+  p.original_index = j.value("original_index", 0ull);
+  p.name = j.value("name", "");
+  p.is_sync_point = j.value("is_sync_point", false);
+  p.reads = j.value("reads", std::vector<std::string>{});
+  p.writes = j.value("writes", std::vector<std::string>{});
+
+  if (j.contains("prerequisites") && j["prerequisites"].is_array()) {
+    for (const auto& item : j["prerequisites"]) {
+      p.prerequisites.push_back(SystemDependencyDto::FromJson(item));
+    }
+  }
+
+  if (j.contains("dependents") && j["dependents"].is_array()) {
+    for (const auto& item : j["dependents"]) {
+      p.dependents.push_back(SystemDependencyDto::FromJson(item));
+    }
+  }
+
+  return p;
+}
+
+nlohmann::json SystemGraphSnapshotPayload::ToJson() const {
+  nlohmann::json nodes_json = nlohmann::json::array();
+  for (const auto& node : nodes) {
+    nodes_json.push_back(node.ToJson());
+  }
+
+  return nlohmann::json{
+      {"sequence_id", sequence_id},
+      {"timestamp", timestamp},
+      {"scene_name", scene_name},
+      {"is_valid_dag", is_valid_dag},
+      {"execution_order", execution_order},
+      {"nodes", nodes_json}};
+}
+
+SystemGraphSnapshotPayload SystemGraphSnapshotPayload::FromJson(const nlohmann::json& j) {
+  SystemGraphSnapshotPayload p;
+  p.sequence_id = j.value("sequence_id", 0ull);
+  p.timestamp = j.value("timestamp", 0.0);
+  p.scene_name = j.value("scene_name", "Dinosaur");
+  p.is_valid_dag = j.value("is_valid_dag", true);
+  p.execution_order = j.value("execution_order", std::vector<size_t>{});
+
+  if (j.contains("nodes") && j["nodes"].is_array()) {
+    for (const auto& item : j["nodes"]) {
+      p.nodes.push_back(SystemNodeDto::FromJson(item));
+    }
+  }
+
+  return p;
+}
+
 nlohmann::json PingPayload::ToJson() const {
   return nlohmann::json{{"client_timestamp_ms", client_timestamp_ms}};
 }

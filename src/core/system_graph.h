@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -19,19 +20,26 @@
 #include <entt/graph/flow.hpp>
 
 #include "core/base_system.h"
+#include "net/packet.h"
 
 namespace omg {
 
 struct SystemDependencyInfo {
   size_t system_index{0};
-  std::string_view system_name;
-  std::vector<entt::type_info> causative_components;
+  std::string system_name;
+  std::vector<std::string> causative_components;
+};
+
+struct SystemResourceAccessInfo {
+  std::vector<std::string> reads;
+  std::vector<std::string> writes;
+  bool is_sync_point{false};
 };
 
 struct SystemNodeInfo {
   size_t original_index{0};
-  std::string_view name;
-  omg::SystemResourceAccess access;
+  std::string name;
+  SystemResourceAccessInfo access;
   std::vector<SystemDependencyInfo> prerequisites;  // In-edges (Runs after)
   std::vector<SystemDependencyInfo> dependents;     // Out-edges (Runs before)
 };
@@ -43,6 +51,10 @@ class SystemGraph {
 
   void BuildGraph(
       const std::vector<std::unique_ptr<omg::BaseSystem>>& systems);
+
+  [[nodiscard]] omg::net::SystemGraphSnapshotPayload ToSnapshot(
+      const std::string& scene_name = "Dinosaur") const;
+  void FromSnapshot(const omg::net::SystemGraphSnapshotPayload& snapshot);
 
   [[nodiscard]] bool is_valid_dag() const { return is_valid_dag_; }
   [[nodiscard]] size_t system_count() const { return nodes_.size(); }
