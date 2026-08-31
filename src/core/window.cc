@@ -23,7 +23,9 @@ omg::Window::Window(const std::string& kName, const int kWindowWidth,
                                 SDL_WINDOWPOS_CENTERED, kWindowWidth,
                                 kWindowHeight, SDL_WINDOW_RESIZABLE)},
       renderer_ {SDL_CreateRenderer(
-          window_, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE)} {
+          window_, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE)},
+      logical_width_ {kWindowWidth},
+      logical_height_ {kWindowHeight} {
   SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO);
   Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048);
   TTF_Init();
@@ -43,6 +45,14 @@ void omg::Window::Clear(const SDL_Color& color) {
   SDL_RenderClear(renderer_);
 }
 void omg::Window::Present() const { SDL_RenderPresent(renderer_); }
+
+void omg::Window::ResetLogicalSize() const {
+  SDL_RenderSetLogicalSize(renderer_, 0, 0);
+}
+
+void omg::Window::RestoreLogicalSize() const {
+  SDL_RenderSetLogicalSize(renderer_, logical_width_, logical_height_);
+}
 
 SDL_Event& omg::Window::event() { return event_; }
 

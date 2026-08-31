@@ -28,6 +28,12 @@ class Window {
   void Clear(const SDL_Color& color);
   void Present() const;
 
+  void ResetLogicalSize() const;
+  void RestoreLogicalSize() const;
+
+  int logical_width() const { return logical_width_; }
+  int logical_height() const { return logical_height_; }
+
   SDL_Event& event();
   SDL_Renderer* renderer() const;
   SDL_Window* window() const;
@@ -36,6 +42,8 @@ class Window {
   SDL_Event event_ {0};
   SDL_Window* window_;
   SDL_Renderer* renderer_;
+  int logical_width_;
+  int logical_height_;
 };
 
 }  // namespace omg
