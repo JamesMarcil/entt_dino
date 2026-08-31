@@ -184,7 +184,6 @@ int main(int argc, char* argv[]) {
   bool show_sparse_set_window = true;
   bool show_entity_inspector_window = true;
   bool show_system_order_window = true;
-  bool show_demo_window = false;
 
   bool running = true;
   while (running) {
@@ -212,35 +211,6 @@ int main(int argc, char* argv[]) {
         ImGui::MenuItem("Sparse Set Visualizer", nullptr, &show_sparse_set_window);
         ImGui::MenuItem("Entity Inspector", nullptr, &show_entity_inspector_window);
         ImGui::MenuItem("System Execution Order", nullptr, &show_system_order_window);
-        ImGui::Separator();
-        ImGui::MenuItem("Dear ImGui Demo", nullptr, &show_demo_window);
-        ImGui::EndMenu();
-      }
-
-      if (ImGui::BeginMenu("Entity Simulation Controls")) {
-        if (ImGui::MenuItem("Spawn Enemy Obstacle")) {
-          auto enemy = registry.create();
-          registry.emplace<components::identifiers::Enemy>(enemy);
-          registry.emplace<components::physics::Transform>(enemy, SDL_Rect{900, 200, 17, 35});
-          registry.emplace<components::physics::Collider>(enemy, SDL_Rect{900, 200, 17, 35});
-          registry.emplace<components::graphics::Transform>(enemy, SDL_Rect{900, 200, 17, 35});
-        }
-        if (ImGui::MenuItem("Spawn Background Cloud")) {
-          auto cloud = registry.create();
-          registry.emplace<components::identifiers::Cloud>(cloud);
-          registry.emplace<components::physics::Transform>(cloud, SDL_Rect{300, 50, 46, 13});
-          registry.emplace<components::graphics::Transform>(cloud, SDL_Rect{300, 50, 46, 13});
-        }
-        if (ImGui::MenuItem("Despawn Oldest Enemy")) {
-          auto view = registry.view<components::identifiers::Enemy>();
-          if (!view.empty()) {
-            registry.destroy(*view.begin());
-          }
-        }
-        if (ImGui::MenuItem("Reset / Repopulate Simulation")) {
-          registry.clear();
-          PopulateSampleRegistry(registry);
-        }
         ImGui::EndMenu();
       }
 
@@ -256,9 +226,6 @@ int main(int argc, char* argv[]) {
     }
     if (show_system_order_window) {
       system_visualizer.Render(system_graph, &show_system_order_window);
-    }
-    if (show_demo_window) {
-      ImGui::ShowDemoWindow(&show_demo_window);
     }
 
     // Rendering
