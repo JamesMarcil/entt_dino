@@ -248,7 +248,12 @@ void scenes::Dinosaur::Render(const double alpha) {
     entity_manager_.dispatcher()->trigger<events::game::Restart>();
     just_restarted_ = true;
   }
+  ImGui::Separator();
+  ImGui::Checkbox("Show System Execution Order Window", &show_system_order_window_);
   ImGui::End();
+
+  // Render System Execution Order visualizer window
+  system_visualizer_.Render(entity_manager_.system_graph(), &show_system_order_window_);
 
   ImGui::Render();
   ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), game_->window().renderer());

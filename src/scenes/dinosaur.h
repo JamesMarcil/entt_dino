@@ -14,6 +14,7 @@
 #include "core/base_scene.h"
 #include "core/entity_manager.h"
 #include "core/hud.h"
+#include "core/system_visualizer.h"
 
 namespace scenes {
 
@@ -34,6 +35,8 @@ class Dinosaur : public omg::BaseScene {
  private:
   omg::EntityManager entity_manager_;
   omg::HUD hud_;
+  omg::SystemVisualizer system_visualizer_;
+  bool show_system_order_window_{true};
 
   // Animated background transition state
   bool transitioning_;
