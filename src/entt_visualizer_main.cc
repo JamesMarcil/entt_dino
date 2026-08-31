@@ -22,6 +22,7 @@
 #include <imgui_impl_sdlrenderer2.h>
 
 #include "core/entity_visualizer.h"
+#include "core/sparse_set_model.h"
 #include "core/sparse_set_visualizer.h"
 #include "core/system_graph.h"
 #include "core/system_visualizer.h"
@@ -78,6 +79,9 @@ int main(int argc, char* argv[]) {
   // Initialize System Graph (populated live over socket from entt_dino)
   omg::SystemGraph system_graph;
 
+  // Initialize Sparse Set Model (populated live over socket from entt_dino via delta streaming)
+  omg::SparseSetModel sparse_set_model;
+
   // Network Discovery & Client
   omg::net::DiscoveryListener discovery_listener;
   discovery_listener.Start(omg::net::kDefaultDiscoveryPort);
@@ -120,13 +124,15 @@ int main(int argc, char* argv[]) {
     // Connection edge detection & telemetry consumption
     bool is_connected = visualizer_client.IsConnected();
     if (is_connected && !was_connected) {
-      // Automatically open System Execution Order window upon establishing connection
+      // Automatically open Sparse Set Visualizer and System Execution Order windows upon connect
+      show_sparse_set_window = true;
       show_system_order_window = true;
     }
     was_connected = is_connected;
 
-    // Ingest any updated SystemGraph snapshot from the network stream
+    // Ingest updated snapshots and delta streams from the network
     visualizer_client.PollSystemGraph(system_graph);
+    visualizer_client.PollSparseSetUpdates(sparse_set_model);
 
     // Main Control Bar
     if (ImGui::BeginMainMenuBar()) {
@@ -146,7 +152,7 @@ int main(int argc, char* argv[]) {
       connection_visualizer.Render(discovery_listener, visualizer_client, &show_connection_window);
     }
     if (show_sparse_set_window) {
-      sparse_set_visualizer.Render(registry, &show_sparse_set_window);
+      sparse_set_visualizer.Render(sparse_set_model, is_connected, &show_sparse_set_window);
     }
     if (show_entity_inspector_window) {
       entity_visualizer.Render(registry, &show_entity_inspector_window);
