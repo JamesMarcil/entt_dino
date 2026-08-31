@@ -39,7 +39,7 @@ class ResourceManager {
   SDL_Texture* GetSpriteTexture(const std::string& kSpriteName) const;
   void DrawText(const std::string& kText, const SDL_Rect& kPositon,
                 const SDL_Color& kColor, const std::string& kFontName,
-                const u_int32_t kFontSize);
+                const uint32_t kFontSize);
   Mix_Chunk* GetSound(const std::string& kSoundName) const;
 
  private:
