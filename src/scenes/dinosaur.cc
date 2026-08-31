@@ -13,10 +13,6 @@
 #include <algorithm>
 #include <memory>
 
-#include <imgui.h>
-#include <imgui_impl_sdl2.h>
-#include <imgui_impl_sdlrenderer2.h>
-
 #include "core/base_scene.h"
 #include "core/colors.h"
 #include "core/entity_manager.h"
@@ -127,32 +123,7 @@ void scenes::Dinosaur::Init() {
 void scenes::Dinosaur::HandleEvents() {
   SDL_Event& event = game_->window().event();
   while (SDL_PollEvent(&event)) {
-    SDL_Event imgui_event = event;
-    if (event.type == SDL_MOUSEMOTION) {
-      SDL_RenderLogicalToWindow(game_->window().renderer(),
-                                static_cast<float>(event.motion.x),
-                                static_cast<float>(event.motion.y),
-                                &imgui_event.motion.x,
-                                &imgui_event.motion.y);
-    } else if (event.type == SDL_MOUSEBUTTONDOWN ||
-               event.type == SDL_MOUSEBUTTONUP) {
-      SDL_RenderLogicalToWindow(game_->window().renderer(),
-                                static_cast<float>(event.button.x),
-                                static_cast<float>(event.button.y),
-                                &imgui_event.button.x,
-                                &imgui_event.button.y);
-    }
-    ImGui_ImplSDL2_ProcessEvent(&imgui_event);
-
     HandleBaseEvents(&event);
-
-    ImGuiIO& io = ImGui::GetIO();
-    if (io.WantCaptureKeyboard && (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)) {
-      continue;
-    }
-    if (io.WantCaptureMouse && (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP || event.type == SDL_MOUSEMOTION)) {
-      continue;
-    }
 
     switch (event.type) {
     case SDL_KEYDOWN:
@@ -252,29 +223,5 @@ void scenes::Dinosaur::Render(const double alpha) {
   game_->window().Clear(current_color_);
   entity_manager_.OnRender(alpha);
   hud_.Draw();
-
-  // Reset logical size so ImGui renders in 1:1 window coordinates
-  game_->window().ResetLogicalSize();
-
-  // ImGui rendering
-  ImGui_ImplSDLRenderer2_NewFrame();
-  ImGui_ImplSDL2_NewFrame();
-  ImGui::NewFrame();
-
-  // Render System Execution Order visualizer window
-  system_visualizer_.Render(entity_manager_.system_graph(), &show_system_order_window_);
-
-  // Render Entity Inspector visualizer window
-  entity_visualizer_.Render(*entity_manager_.registry(), &show_entity_inspector_window_);
-
-  // Render Sparse Set Visualizer window
-  sparse_set_visualizer_.Render(*entity_manager_.registry(), &show_sparse_set_window_);
-
-  ImGui::Render();
-  ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), game_->window().renderer());
-
-  // Restore logical size for game rendering in next frame
-  game_->window().RestoreLogicalSize();
-
   game_->window().Present();
 }

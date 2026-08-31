@@ -15,10 +15,6 @@
 
 #include <memory>
 
-#include <imgui.h>
-#include <imgui_impl_sdl2.h>
-#include <imgui_impl_sdlrenderer2.h>
-
 #include "core/res_manager.h"
 #include "core/scene_manager.h"
 #include "core/window.h"
@@ -36,24 +32,10 @@ omg::Game::Game(const int kWindowWidth, const int kWindowHeight)
 
   // Start network server for external visualizer profiler connections
   game_server_.Start(omg::net::kDefaultServerPort, omg::net::kDefaultDiscoveryPort);
-
-  // Setup Dear ImGui context
-  IMGUI_CHECKVERSION();
-  ImGui::CreateContext();
-  ImGuiIO& io = ImGui::GetIO();
-  (void)io;
-  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-  ImGui::StyleColorsDark();
-
-  ImGui_ImplSDL2_InitForSDLRenderer(window_.window(), window_.renderer());
-  ImGui_ImplSDLRenderer2_Init(window_.renderer());
 }
 
 omg::Game::~Game() {
   game_server_.Stop();
-  ImGui_ImplSDLRenderer2_Shutdown();
-  ImGui_ImplSDL2_Shutdown();
-  ImGui::DestroyContext();
 }
 
 uint32_t omg::Game::fps() { return fps_; }
@@ -109,7 +91,7 @@ void omg::Game::Run() {
 
     // Frame rate counter (updates every 250ms)
     if (fps_interval_ > 250.0) {
-      fps_ = frame_count_ / (fps_interval_ / 1000);
+      fps_ = static_cast<uint32_t>(frame_count_ / (fps_interval_ / 1000));
       frame_count_ = 0;
       fps_interval_ = 0.0;
     }
