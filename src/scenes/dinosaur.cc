@@ -235,22 +235,6 @@ void scenes::Dinosaur::Render(const double alpha) {
   ImGui_ImplSDL2_NewFrame();
   ImGui::NewFrame();
 
-  ImGui::Begin("Dear ImGui Demo");
-  ImGui::Text("Hello, World!");
-  ImGui::Separator();
-  ImGui::Text("Application average: %.3f ms/frame (%.1f FPS)",
-              1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
-  int score = contexts::game::GetScore(entity_manager_.registry()).value;
-  std::string state = contexts::game::GetState(entity_manager_.registry()).value;
-  ImGui::Text("Game State: %s", state.c_str());
-  ImGui::Text("Score: %d", score);
-  if (ImGui::Button("Restart Game")) {
-    entity_manager_.dispatcher()->trigger<events::game::Restart>();
-    just_restarted_ = true;
-  }
-  ImGui::Separator();
-  ImGui::Checkbox("Show System Execution Order Window", &show_system_order_window_);
-  ImGui::End();
 
   // Render System Execution Order visualizer window
   system_visualizer_.Render(entity_manager_.system_graph(), &show_system_order_window_);
