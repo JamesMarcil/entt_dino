@@ -13,6 +13,10 @@
 #include <algorithm>
 #include <memory>
 
+#include <imgui.h>
+#include <imgui_impl_sdl2.h>
+#include <imgui_impl_sdlrenderer2.h>
+
 #include "core/base_scene.h"
 #include "core/colors.h"
 #include "core/entity_manager.h"
@@ -121,12 +125,21 @@ void scenes::Dinosaur::Init() {
 }
 
 void scenes::Dinosaur::HandleEvents() {
-  auto event = game_->window().event();
-  SDL_PollEvent(&event);
+  SDL_Event& event = game_->window().event();
+  while (SDL_PollEvent(&event)) {
+    ImGui_ImplSDL2_ProcessEvent(&event);
 
-  HandleBaseEvents(&event);
+    HandleBaseEvents(&event);
 
-  switch (event.type) {
+    ImGuiIO& io = ImGui::GetIO();
+    if (io.WantCaptureKeyboard && (event.type == SDL_KEYDOWN || event.type == SDL_KEYUP)) {
+      continue;
+    }
+    if (io.WantCaptureMouse && (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP || event.type == SDL_MOUSEMOTION)) {
+      continue;
+    }
+
+    switch (event.type) {
     case SDL_KEYDOWN:
       switch (event.key.keysym.sym) {
         case SDLK_SPACE:
@@ -176,6 +189,7 @@ void scenes::Dinosaur::HandleEvents() {
       break;
     default:
       break;
+    }
   }
 }
 
@@ -210,5 +224,29 @@ void scenes::Dinosaur::Render(const double alpha) {
   game_->window().Clear(current_color_);
   entity_manager_.OnRender(alpha);
   hud_.Draw();
+
+  // ImGui rendering
+  ImGui_ImplSDLRenderer2_NewFrame();
+  ImGui_ImplSDL2_NewFrame();
+  ImGui::NewFrame();
+
+  ImGui::Begin("Dear ImGui Demo");
+  ImGui::Text("Hello, World!");
+  ImGui::Separator();
+  ImGui::Text("Application average: %.3f ms/frame (%.1f FPS)",
+              1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+  int score = contexts::game::GetScore(entity_manager_.registry()).value;
+  std::string state = contexts::game::GetState(entity_manager_.registry()).value;
+  ImGui::Text("Game State: %s", state.c_str());
+  ImGui::Text("Score: %d", score);
+  if (ImGui::Button("Restart Game")) {
+    entity_manager_.dispatcher()->trigger<events::game::Restart>();
+    just_restarted_ = true;
+  }
+  ImGui::End();
+
+  ImGui::Render();
+  ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), game_->window().renderer());
+
   game_->window().Present();
 }

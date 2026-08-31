@@ -15,6 +15,10 @@
 
 #include <memory>
 
+#include <imgui.h>
+#include <imgui_impl_sdl2.h>
+#include <imgui_impl_sdlrenderer2.h>
+
 #include "core/res_manager.h"
 #include "core/scene_manager.h"
 #include "core/window.h"
@@ -29,6 +33,23 @@ omg::Game::Game(const int kWindowWidth, const int kWindowHeight)
       scene_manager_ {this} {
   // Ensure resources are loaded before any scene is initialized
   res_manager_.Init(window_.renderer());
+
+  // Setup Dear ImGui context
+  IMGUI_CHECKVERSION();
+  ImGui::CreateContext();
+  ImGuiIO& io = ImGui::GetIO();
+  (void)io;
+  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  ImGui::StyleColorsDark();
+
+  ImGui_ImplSDL2_InitForSDLRenderer(window_.window(), window_.renderer());
+  ImGui_ImplSDLRenderer2_Init(window_.renderer());
+}
+
+omg::Game::~Game() {
+  ImGui_ImplSDLRenderer2_Shutdown();
+  ImGui_ImplSDL2_Shutdown();
+  ImGui::DestroyContext();
 }
 
 uint32_t omg::Game::fps() { return fps_; }

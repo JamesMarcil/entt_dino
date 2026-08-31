@@ -21,7 +21,7 @@ class Game {
  public:
   Game() = delete;
   Game(const int kWindowWidth, const int kWindowHeight);
-  ~Game() = default;
+  ~Game();
 
   uint32_t fps();
   omg::ResourceManager& res_manager();
