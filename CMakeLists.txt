@@ -12,11 +12,28 @@ set_source_files_properties(*.cc LANGUAGE CXX)
 set_source_files_properties(*.h LANGUAGE CXX)
 
 set(CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake)
-find_package(SDL2 REQUIRED COMPONENTS main)
-find_package(SDL2_image REQUIRED)
-find_package(SDL2_ttf REQUIRED)
-find_package(SDL2_mixer REQUIRED)
 
+find_package(SDL2 CONFIG QUIET)
+if(SDL2_FOUND)
+  find_package(SDL2_image CONFIG REQUIRED)
+  find_package(SDL2_ttf CONFIG REQUIRED)
+  find_package(SDL2_mixer CONFIG REQUIRED)
+  set(SDL_LIBRARIES 
+    $<TARGET_NAME_IF_EXISTS:SDL2::SDL2main> 
+    $<IF:$<TARGET_EXISTS:SDL2::SDL2>,SDL2::SDL2,SDL2::SDL2-static>
+    $<IF:$<TARGET_EXISTS:SDL2_image::SDL2_image>,SDL2_image::SDL2_image,SDL2_image::SDL2_image-static>
+    $<IF:$<TARGET_EXISTS:SDL2_ttf::SDL2_ttf>,SDL2_ttf::SDL2_ttf,SDL2_ttf::SDL2_ttf-static>
+    $<IF:$<TARGET_EXISTS:SDL2_mixer::SDL2_mixer>,SDL2_mixer::SDL2_mixer,SDL2_mixer::SDL2_mixer-static>
+  )
+else()
+  find_package(SDL2 REQUIRED COMPONENTS main)
+  find_package(SDL2_image REQUIRED)
+  find_package(SDL2_ttf REQUIRED)
+  find_package(SDL2_mixer REQUIRED)
+  set(SDL_LIBRARIES ${SDL2_LIBS} ${SDL2_IMAGE_LIBRARIES} ${SDL2_TTF_LIBRARIES} ${SDL2_MIXER_LIBRARIES})
+endif()
+
+set(ENTT_INCLUDE_NATVIS ON CACHE BOOL "" FORCE)
 
 add_subdirectory(ext EXCLUDE_FROM_ALL)
 
@@ -27,9 +44,6 @@ file(GLOB_RECURSE SOURCE_FILES
 
 include_directories(${SDL2_INCLUDE_DIRS} ${SDL2main_INCLUDE_DIRS} ${SDL2_IMGAGE_INCLUDE_DIRS} ${SDL2_TTF_INCLUDE_DIRS} ${SDL2_MIXER_INCLUDE_DIRS} "${CMAKE_SOURCE_DIR}/src")
 add_executable(${PROJECT_NAME} ${SOURCE_FILES})
-target_link_libraries(${PROJECT_NAME} ${SDL2_LIBS} ${SDL2_IMAGE_LIBRARIES} ${SDL2_TTF_LIBRARIES} ${SDL2_MIXER_LIBRARIES} EnTT spdlog nlohmann_json::nlohmann_json)
+target_link_libraries(${PROJECT_NAME} ${SDL_LIBRARIES} EnTT spdlog nlohmann_json::nlohmann_json)
 
-if (${CMAKE_BUILD_TYPE} STREQUAL Debug)
-  target_compile_definitions(${PROJECT_NAME} PRIVATE SPDLOG_ACTIVE_LEVEL "SPDLOG_LEVEL_DEBUG")
-  set_directory_properties(PROPERTIES COMPILE_DEFINITIONS "_DEBUG")
-endif ()
+target_compile_definitions(${PROJECT_NAME} PRIVATE $<$<CONFIG:Debug>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG _DEBUG>)
