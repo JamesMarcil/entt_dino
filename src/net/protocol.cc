@@ -20,6 +20,12 @@ std::string_view MessageTypeToString(MessageType type) {
       return "HandshakeResponse";
     case MessageType::SystemGraphSnapshot:
       return "SystemGraphSnapshot";
+    case MessageType::SparseSetSnapshot:
+      return "SparseSetSnapshot";
+    case MessageType::SparseSetDelta:
+      return "SparseSetDelta";
+    case MessageType::SparseSetResyncRequest:
+      return "SparseSetResyncRequest";
     case MessageType::Ping:
       return "Ping";
     case MessageType::Pong:

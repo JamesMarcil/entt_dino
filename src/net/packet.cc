@@ -163,6 +163,257 @@ SystemGraphSnapshotPayload SystemGraphSnapshotPayload::FromJson(const nlohmann::
   return p;
 }
 
+nlohmann::json StoragePoolDto::ToJson() const {
+  return nlohmann::json{
+      {"type_id", type_id},
+      {"type_name", type_name},
+      {"category", category},
+      {"size", size},
+      {"capacity", capacity},
+      {"extent", extent},
+      {"page_size", page_size},
+      {"allocated_pages", allocated_pages},
+      {"policy", policy},
+      {"is_contiguous", is_contiguous},
+      {"estimated_memory_bytes", estimated_memory_bytes}};
+}
+
+StoragePoolDto StoragePoolDto::FromJson(const nlohmann::json& j) {
+  StoragePoolDto p;
+  p.type_id = j.value("type_id", 0u);
+  p.type_name = j.value("type_name", "");
+  p.category = j.value("category", static_cast<uint8_t>(0));
+  p.size = j.value("size", 0ull);
+  p.capacity = j.value("capacity", 0ull);
+  p.extent = j.value("extent", 0ull);
+  p.page_size = j.value("page_size", 4096ull);
+  p.allocated_pages = j.value("allocated_pages", 0ull);
+  p.policy = j.value("policy", static_cast<uint8_t>(0));
+  p.is_contiguous = j.value("is_contiguous", true);
+  p.estimated_memory_bytes = j.value("estimated_memory_bytes", 0ull);
+  return p;
+}
+
+nlohmann::json DenseSlotDto::ToJson() const {
+  return nlohmann::json{
+      {"dense_index", dense_index},
+      {"entity_id", entity_id},
+      {"version", version},
+      {"tag_name", tag_name},
+      {"payload_preview", payload_preview},
+      {"is_linked", is_linked}};
+}
+
+DenseSlotDto DenseSlotDto::FromJson(const nlohmann::json& j) {
+  DenseSlotDto p;
+  p.dense_index = j.value("dense_index", 0ull);
+  p.entity_id = j.value("entity_id", 0u);
+  p.version = j.value("version", 0u);
+  p.tag_name = j.value("tag_name", "");
+  p.payload_preview = j.value("payload_preview", "");
+  p.is_linked = j.value("is_linked", true);
+  return p;
+}
+
+nlohmann::json SparseSlotDto::ToJson() const {
+  return nlohmann::json{
+      {"entity_id", entity_id},
+      {"is_alive_in_registry", is_alive_in_registry},
+      {"is_assigned", is_assigned},
+      {"mapped_dense_index", mapped_dense_index},
+      {"stored_version", stored_version},
+      {"version_matches", version_matches}};
+}
+
+SparseSlotDto SparseSlotDto::FromJson(const nlohmann::json& j) {
+  SparseSlotDto p;
+  p.entity_id = j.value("entity_id", 0u);
+  p.is_alive_in_registry = j.value("is_alive_in_registry", false);
+  p.is_assigned = j.value("is_assigned", false);
+  p.mapped_dense_index = j.value("mapped_dense_index", 0ull);
+  p.stored_version = j.value("stored_version", 0u);
+  p.version_matches = j.value("version_matches", false);
+  return p;
+}
+
+nlohmann::json EntitySummaryDto::ToJson() const {
+  return nlohmann::json{
+      {"id", id},
+      {"version", version},
+      {"tag_name", tag_name}};
+}
+
+EntitySummaryDto EntitySummaryDto::FromJson(const nlohmann::json& j) {
+  EntitySummaryDto p;
+  p.id = j.value("id", 0u);
+  p.version = j.value("version", 0u);
+  p.tag_name = j.value("tag_name", "");
+  return p;
+}
+
+nlohmann::json PoolSnapshotDto::ToJson() const {
+  nlohmann::json dense_json = nlohmann::json::array();
+  for (const auto& slot : dense_slots) {
+    dense_json.push_back(slot.ToJson());
+  }
+
+  nlohmann::json sparse_json = nlohmann::json::array();
+  for (const auto& slot : sparse_slots) {
+    sparse_json.push_back(slot.ToJson());
+  }
+
+  return nlohmann::json{
+      {"summary", summary.ToJson()},
+      {"dense_slots", dense_json},
+      {"sparse_slots", sparse_json}};
+}
+
+PoolSnapshotDto PoolSnapshotDto::FromJson(const nlohmann::json& j) {
+  PoolSnapshotDto p;
+  if (j.contains("summary")) {
+    p.summary = StoragePoolDto::FromJson(j["summary"]);
+  }
+  if (j.contains("dense_slots") && j["dense_slots"].is_array()) {
+    for (const auto& item : j["dense_slots"]) {
+      p.dense_slots.push_back(DenseSlotDto::FromJson(item));
+    }
+  }
+  if (j.contains("sparse_slots") && j["sparse_slots"].is_array()) {
+    for (const auto& item : j["sparse_slots"]) {
+      p.sparse_slots.push_back(SparseSlotDto::FromJson(item));
+    }
+  }
+  return p;
+}
+
+nlohmann::json SparseSetSnapshotPayload::ToJson() const {
+  nlohmann::json alive_json = nlohmann::json::array();
+  for (const auto& e : alive_entities) {
+    alive_json.push_back(e.ToJson());
+  }
+
+  nlohmann::json pools_json = nlohmann::json::array();
+  for (const auto& pool : pools) {
+    pools_json.push_back(pool.ToJson());
+  }
+
+  return nlohmann::json{
+      {"sequence_id", sequence_id},
+      {"timestamp", timestamp},
+      {"total_alive_entities", total_alive_entities},
+      {"total_allocated_pages", total_allocated_pages},
+      {"alive_entities", alive_json},
+      {"pools", pools_json}};
+}
+
+SparseSetSnapshotPayload SparseSetSnapshotPayload::FromJson(const nlohmann::json& j) {
+  SparseSetSnapshotPayload p;
+  p.sequence_id = j.value("sequence_id", 1ull);
+  p.timestamp = j.value("timestamp", 0.0);
+  p.total_alive_entities = j.value("total_alive_entities", 0ull);
+  p.total_allocated_pages = j.value("total_allocated_pages", 0ull);
+
+  if (j.contains("alive_entities") && j["alive_entities"].is_array()) {
+    for (const auto& item : j["alive_entities"]) {
+      p.alive_entities.push_back(EntitySummaryDto::FromJson(item));
+    }
+  }
+  if (j.contains("pools") && j["pools"].is_array()) {
+    for (const auto& item : j["pools"]) {
+      p.pools.push_back(PoolSnapshotDto::FromJson(item));
+    }
+  }
+  return p;
+}
+
+nlohmann::json PoolDeltaDto::ToJson() const {
+  nlohmann::json dense_json = nlohmann::json::array();
+  for (const auto& slot : updated_dense_slots) {
+    dense_json.push_back(slot.ToJson());
+  }
+
+  nlohmann::json sparse_json = nlohmann::json::array();
+  for (const auto& slot : updated_sparse_slots) {
+    sparse_json.push_back(slot.ToJson());
+  }
+
+  return nlohmann::json{
+      {"type_id", type_id},
+      {"metadata_changed", metadata_changed},
+      {"new_size", new_size},
+      {"new_capacity", new_capacity},
+      {"new_extent", new_extent},
+      {"new_allocated_pages", new_allocated_pages},
+      {"new_estimated_memory_bytes", new_estimated_memory_bytes},
+      {"updated_dense_slots", dense_json},
+      {"updated_sparse_slots", sparse_json}};
+}
+
+PoolDeltaDto PoolDeltaDto::FromJson(const nlohmann::json& j) {
+  PoolDeltaDto p;
+  p.type_id = j.value("type_id", 0u);
+  p.metadata_changed = j.value("metadata_changed", false);
+  p.new_size = j.value("new_size", 0ull);
+  p.new_capacity = j.value("new_capacity", 0ull);
+  p.new_extent = j.value("new_extent", 0ull);
+  p.new_allocated_pages = j.value("new_allocated_pages", 0ull);
+  p.new_estimated_memory_bytes = j.value("new_estimated_memory_bytes", 0ull);
+
+  if (j.contains("updated_dense_slots") && j["updated_dense_slots"].is_array()) {
+    for (const auto& item : j["updated_dense_slots"]) {
+      p.updated_dense_slots.push_back(DenseSlotDto::FromJson(item));
+    }
+  }
+  if (j.contains("updated_sparse_slots") && j["updated_sparse_slots"].is_array()) {
+    for (const auto& item : j["updated_sparse_slots"]) {
+      p.updated_sparse_slots.push_back(SparseSlotDto::FromJson(item));
+    }
+  }
+  return p;
+}
+
+nlohmann::json SparseSetDeltaPayload::ToJson() const {
+  nlohmann::json spawned_json = nlohmann::json::array();
+  for (const auto& e : spawned_entities) {
+    spawned_json.push_back(e.ToJson());
+  }
+
+  nlohmann::json deltas_json = nlohmann::json::array();
+  for (const auto& d : pool_deltas) {
+    deltas_json.push_back(d.ToJson());
+  }
+
+  return nlohmann::json{
+      {"sequence_id", sequence_id},
+      {"base_sequence_id", base_sequence_id},
+      {"timestamp", timestamp},
+      {"frame_number", frame_number},
+      {"spawned_entities", spawned_json},
+      {"destroyed_entity_ids", destroyed_entity_ids},
+      {"pool_deltas", deltas_json}};
+}
+
+SparseSetDeltaPayload SparseSetDeltaPayload::FromJson(const nlohmann::json& j) {
+  SparseSetDeltaPayload p;
+  p.sequence_id = j.value("sequence_id", 0ull);
+  p.base_sequence_id = j.value("base_sequence_id", 0ull);
+  p.timestamp = j.value("timestamp", 0.0);
+  p.frame_number = j.value("frame_number", 0ull);
+  p.destroyed_entity_ids = j.value("destroyed_entity_ids", std::vector<uint32_t>{});
+
+  if (j.contains("spawned_entities") && j["spawned_entities"].is_array()) {
+    for (const auto& item : j["spawned_entities"]) {
+      p.spawned_entities.push_back(EntitySummaryDto::FromJson(item));
+    }
+  }
+  if (j.contains("pool_deltas") && j["pool_deltas"].is_array()) {
+    for (const auto& item : j["pool_deltas"]) {
+      p.pool_deltas.push_back(PoolDeltaDto::FromJson(item));
+    }
+  }
+  return p;
+}
+
 nlohmann::json PingPayload::ToJson() const {
   return nlohmann::json{{"client_timestamp_ms", client_timestamp_ms}};
 }

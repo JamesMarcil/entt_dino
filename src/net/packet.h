@@ -85,6 +85,107 @@ struct SystemGraphSnapshotPayload {
   static SystemGraphSnapshotPayload FromJson(const nlohmann::json& j);
 };
 
+struct StoragePoolDto {
+  uint32_t type_id{0};
+  std::string type_name;
+  uint8_t category{0};  // 0 = EntityStorage, 1 = DataComponent, 2 = TagComponent
+  size_t size{0};
+  size_t capacity{0};
+  size_t extent{0};
+  size_t page_size{4096};
+  size_t allocated_pages{0};
+  uint8_t policy{0};    // 0 = swap_and_pop, 1 = in_place, 2 = swap_only
+  bool is_contiguous{true};
+  size_t estimated_memory_bytes{0};
+
+  nlohmann::json ToJson() const;
+  static StoragePoolDto FromJson(const nlohmann::json& j);
+};
+
+struct DenseSlotDto {
+  size_t dense_index{0};
+  uint32_t entity_id{0};
+  uint32_t version{0};
+  std::string tag_name;
+  std::string payload_preview;
+  bool is_linked{true};
+
+  nlohmann::json ToJson() const;
+  static DenseSlotDto FromJson(const nlohmann::json& j);
+};
+
+struct SparseSlotDto {
+  uint32_t entity_id{0};
+  bool is_alive_in_registry{false};
+  bool is_assigned{false};
+  size_t mapped_dense_index{0};
+  uint32_t stored_version{0};
+  bool version_matches{false};
+
+  nlohmann::json ToJson() const;
+  static SparseSlotDto FromJson(const nlohmann::json& j);
+};
+
+struct EntitySummaryDto {
+  uint32_t id{0};
+  uint32_t version{0};
+  std::string tag_name;
+
+  nlohmann::json ToJson() const;
+  static EntitySummaryDto FromJson(const nlohmann::json& j);
+};
+
+struct PoolSnapshotDto {
+  StoragePoolDto summary;
+  std::vector<DenseSlotDto> dense_slots;
+  std::vector<SparseSlotDto> sparse_slots;
+
+  nlohmann::json ToJson() const;
+  static PoolSnapshotDto FromJson(const nlohmann::json& j);
+};
+
+struct SparseSetSnapshotPayload {
+  uint64_t sequence_id{1};
+  double timestamp{0.0};
+  size_t total_alive_entities{0};
+  size_t total_allocated_pages{0};
+  std::vector<EntitySummaryDto> alive_entities;
+  std::vector<PoolSnapshotDto> pools;
+
+  nlohmann::json ToJson() const;
+  static SparseSetSnapshotPayload FromJson(const nlohmann::json& j);
+};
+
+struct PoolDeltaDto {
+  uint32_t type_id{0};
+  bool metadata_changed{false};
+  size_t new_size{0};
+  size_t new_capacity{0};
+  size_t new_extent{0};
+  size_t new_allocated_pages{0};
+  size_t new_estimated_memory_bytes{0};
+
+  std::vector<DenseSlotDto> updated_dense_slots;
+  std::vector<SparseSlotDto> updated_sparse_slots;
+
+  nlohmann::json ToJson() const;
+  static PoolDeltaDto FromJson(const nlohmann::json& j);
+};
+
+struct SparseSetDeltaPayload {
+  uint64_t sequence_id{0};
+  uint64_t base_sequence_id{0};
+  double timestamp{0.0};
+  uint64_t frame_number{0};
+
+  std::vector<EntitySummaryDto> spawned_entities;
+  std::vector<uint32_t> destroyed_entity_ids;
+  std::vector<PoolDeltaDto> pool_deltas;
+
+  nlohmann::json ToJson() const;
+  static SparseSetDeltaPayload FromJson(const nlohmann::json& j);
+};
+
 struct PingPayload {
   uint64_t client_timestamp_ms{0};
 
