@@ -17,6 +17,7 @@
 
 #include "core/base_system.h"
 #include "core/fwd.h"
+#include "core/system_graph.h"
 
 namespace omg {
 
@@ -32,6 +33,11 @@ class EntityManager {
   void AddUpdateSystem(std::unique_ptr<omg::BaseSystem>);
   void AddRenderSystem(std::unique_ptr<omg::BaseSystem>);
 
+  void RebuildSystemGraph();
+  [[nodiscard]] const omg::SystemGraph& system_graph() const {
+    return system_graph_;
+  }
+
   entt::dispatcher* dispatcher();
   entt::registry* registry();
 
@@ -41,6 +47,7 @@ class EntityManager {
   entt::dispatcher dispatcher_;
   entt::registry registry_;
 
+  omg::SystemGraph system_graph_;
   std::vector<std::unique_ptr<omg::BaseSystem>> update_systems_;
   std::vector<std::unique_ptr<omg::BaseSystem>> render_systems_;
 };
