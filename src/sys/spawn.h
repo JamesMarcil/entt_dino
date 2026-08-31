@@ -20,6 +20,9 @@ class Spawn : public omg::BaseSystem {
 
   void Update(const double dt) override;
 
+  std::string_view name() const override { return "systems::Spawn"; }
+  omg::SystemResourceAccess GetResourceAccess() const override;
+
  protected:
   void OnInit() override;
 

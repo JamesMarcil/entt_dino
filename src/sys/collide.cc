@@ -19,6 +19,16 @@
 #include "events/dino/dead.h"
 #include "events/dino/running.h"
 
+omg::SystemResourceAccess systems::Collide::GetResourceAccess() const {
+  omg::SystemResourceAccess access;
+  DeclareReads<components::identifiers::Floor,
+               components::identifiers::Dino,
+               components::identifiers::Enemy,
+               components::physics::Collider>(access);
+  DeclareWrites<components::physics::Transform>(access);
+  return access;
+}
+
 void systems::Collide::Update(const double dt) {
   if (EnemyCollision()) {
     dispatcher_->trigger<events::dino::Dead>();

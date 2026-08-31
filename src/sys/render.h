@@ -22,6 +22,9 @@ class Render : public omg::BaseSystem {
   explicit Render(omg::Window* window);
   virtual ~Render() = default;
 
+  std::string_view name() const override { return "systems::Render"; }
+  omg::SystemResourceAccess GetResourceAccess() const override;
+
   void Update(const double alpha) override;
 
  protected:

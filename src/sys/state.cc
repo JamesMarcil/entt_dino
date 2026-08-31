@@ -12,6 +12,7 @@
 #include <string>
 #include <utility>
 
+#include "comp/game/state.h"
 #include "comp/graphics/sprite.h"
 #include "comp/identifiers/dino.h"
 #include "core/game.h"
@@ -25,6 +26,12 @@
 #include "states/ducking.h"
 #include "states/jumping.h"
 #include "states/running.h"
+
+omg::SystemResourceAccess systems::State::GetResourceAccess() const {
+  omg::SystemResourceAccess access;
+  DeclareWrites<components::game::State>(access);
+  return access;
+}
 
 void systems::State::OnInit() {
   dispatcher_->sink<events::dino::Dead>().connect<&systems::State::OnDead>(

@@ -9,6 +9,9 @@
 
 #include <vector>
 
+#include "comp/game/dark.h"
+#include "comp/game/score.h"
+#include "comp/graphics/bounds.h"
 #include "comp/identifiers/cloud.h"
 #include "comp/identifiers/enemy.h"
 #include "comp/identifiers/floor.h"
@@ -28,6 +31,20 @@
 #include "events/entity/despawn.h"
 #include "events/game/restart.h"
 #include "util/random.h"
+
+omg::SystemResourceAccess systems::Spawn::GetResourceAccess() const {
+  omg::SystemResourceAccess access;
+  DeclareReads<components::physics::Transform,
+               components::identifiers::Enemy,
+               components::identifiers::Cloud,
+               components::identifiers::Floor,
+               components::identifiers::Moon,
+               components::identifiers::Star,
+               components::graphics::Bounds,
+               components::game::Score,
+               components::game::Dark>(access);
+  return access;
+}
 
 void systems::Spawn::OnInit() {
   dispatcher_->sink<events::game::Restart>()

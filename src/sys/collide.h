@@ -18,6 +18,9 @@ class Collide : public omg::BaseSystem {
   Collide() = default;
   virtual ~Collide() = default;
 
+  std::string_view name() const override { return "systems::Collide"; }
+  omg::SystemResourceAccess GetResourceAccess() const override;
+
   void Update(const double dt) override;
 
  private:

@@ -23,6 +23,9 @@ class State : public omg::BaseSystem {
   State() = default;
   virtual ~State() = default;
 
+  std::string_view name() const override { return "systems::State"; }
+  omg::SystemResourceAccess GetResourceAccess() const override;
+
   void Update(const double dt) override;
 
  protected:

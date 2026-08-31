@@ -12,10 +12,20 @@
 
 #include <cmath>
 
+#include "comp/game/highscore.h"
+#include "comp/game/score.h"
+#include "comp/game/speed.h"
 #include "core/game.h"
 #include "ctx/game_states.h"
 #include "events/dino/dead.h"
 #include "events/game/restart.h"
+
+omg::SystemResourceAccess systems::Score::GetResourceAccess() const {
+  omg::SystemResourceAccess access;
+  DeclareWrites<components::game::Score, components::game::Speed,
+                components::game::Highscore>(access);
+  return access;
+}
 
 void systems::Score::OnInit() {
   dispatcher_->sink<events::game::Restart>()

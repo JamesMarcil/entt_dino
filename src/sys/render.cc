@@ -11,13 +11,25 @@
 #include <SDL2/SDL_render.h>
 #include <SDL2/SDL_timer.h>
 
+#include "comp/game/dark.h"
 #include "comp/graphics/animation.h"
+#include "comp/graphics/bounds.h"
 #include "comp/graphics/sprite.h"
 #include "comp/graphics/transform.h"
 #include "core/colors.h"
 #include "core/window.h"
 #include "ctx/game_states.h"
 #include "ctx/graphics.h"
+
+omg::SystemResourceAccess systems::Render::GetResourceAccess() const {
+  omg::SystemResourceAccess access;
+  DeclareReads<components::graphics::Transform,
+               components::game::Dark,
+               components::graphics::Bounds>(access);
+  DeclareWrites<components::graphics::Sprite,
+                components::graphics::Animation>(access);
+  return access;
+}
 
 systems::Render::Render(omg::Window* window) : window_ {window} {}
 

@@ -11,6 +11,13 @@
 #include "comp/graphics/transform.h"
 #include "comp/physics/transform.h"
 
+omg::SystemResourceAccess systems::Sync::GetResourceAccess() const {
+  omg::SystemResourceAccess access;
+  DeclareReads<components::physics::Transform>(access);
+  DeclareWrites<components::graphics::Transform>(access);
+  return access;
+}
+
 void systems::Sync::Update(const double dt) {
   const auto kView = registry_->view<components::graphics::Transform,
                                      components::physics::Transform>();

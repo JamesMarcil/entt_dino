@@ -18,6 +18,9 @@ class Sync : public omg::BaseSystem {
   Sync() = default;
   virtual ~Sync() = default;
 
+  std::string_view name() const override { return "systems::Sync"; }
+  omg::SystemResourceAccess GetResourceAccess() const override;
+
   void Update(const double dt) override;
 };
 

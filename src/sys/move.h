@@ -18,6 +18,9 @@ class Move : public omg::BaseSystem {
   Move() = default;
   virtual ~Move() = default;
 
+  std::string_view name() const override { return "systems::Move"; }
+  omg::SystemResourceAccess GetResourceAccess() const override;
+
   void Update(const double dt) override;
 };
 

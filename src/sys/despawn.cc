@@ -17,6 +17,13 @@
 #include "events/entity/despawn.h"
 #include "events/game/restart.h"
 
+omg::SystemResourceAccess systems::Despawn::GetResourceAccess() const {
+  omg::SystemResourceAccess access;
+  DeclareReads<components::identifiers::Dino,
+               components::identifiers::Enemy>(access);
+  return access;
+}
+
 void systems::Despawn::OnInit() {
   dispatcher_->sink<events::entity::Despawn>()
       .connect<&systems::Despawn::OnDespawn>(this);

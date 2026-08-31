@@ -19,6 +19,9 @@ class Despawn : public omg::BaseSystem {
   Despawn() = default;
   virtual ~Despawn() = default;
 
+  std::string_view name() const override { return "systems::Despawn"; }
+  omg::SystemResourceAccess GetResourceAccess() const override;
+
  protected:
   void OnInit() override;
 

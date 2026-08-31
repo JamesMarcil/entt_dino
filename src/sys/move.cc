@@ -8,9 +8,17 @@
 
 #include "sys/move.h"
 
+#include "comp/game/speed.h"
 #include "comp/physics/rigid_body.h"
 #include "comp/physics/transform.h"
 #include "ctx/game_states.h"
+
+omg::SystemResourceAccess systems::Move::GetResourceAccess() const {
+  omg::SystemResourceAccess access;
+  DeclareReads<components::physics::RigidBody, components::game::Speed>(access);
+  DeclareWrites<components::physics::Transform>(access);
+  return access;
+}
 
 void systems::Move::Update(const double dt) {
   const auto kView = registry_->view<components::physics::Transform,
