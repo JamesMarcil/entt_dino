@@ -48,9 +48,7 @@ VisualizerClient::~VisualizerClient() {
 }
 
 bool VisualizerClient::Connect(const std::string& host, uint16_t port) {
-  if (state_.load() == ConnectionState::Connected || state_.load() == ConnectionState::Connecting) {
-    Disconnect();
-  }
+  Disconnect();
 
   {
     std::lock_guard<std::mutex> lock(info_mutex_);
@@ -71,13 +69,8 @@ bool VisualizerClient::Connect(const std::string& host, uint16_t port) {
 }
 
 void VisualizerClient::Disconnect() {
-  if (state_.load() == ConnectionState::Disconnected) {
-    return;
-  }
-
-  state_.store(ConnectionState::Disconnecting);
-
-  if (stream_.IsValid()) {
+  ConnectionState prev_state = state_.exchange(ConnectionState::Disconnecting);
+  if (prev_state == ConnectionState::Connected && stream_.IsValid()) {
     DisconnectNoticePayload notice{"User disconnected"};
     std::vector<uint8_t> packet = PacketCodec::EncodePacket(
         MessageType::DisconnectNotice, notice.ToJson());
@@ -85,12 +78,12 @@ void VisualizerClient::Disconnect() {
   }
 
   worker_running_.store(false);
+  stream_.Close();
 
   if (worker_thread_.joinable()) {
     worker_thread_.join();
   }
 
-  stream_.Close();
   state_.store(ConnectionState::Disconnected);
 
   {
@@ -218,7 +211,8 @@ void VisualizerClient::ReceiverThreadLoop(const std::string& host, uint16_t port
   }
 
   stream_.Close();
-  if (state_.load() != ConnectionState::Disconnecting) {
+  if (state_.load() != ConnectionState::Disconnecting &&
+      state_.load() != ConnectionState::ConnectionError) {
     state_.store(ConnectionState::Disconnected);
   }
 }
