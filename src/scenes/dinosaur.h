@@ -13,6 +13,7 @@
 
 #include "core/base_scene.h"
 #include "core/entity_manager.h"
+#include "core/entity_visualizer.h"
 #include "core/hud.h"
 #include "core/system_visualizer.h"
 
@@ -36,7 +37,9 @@ class Dinosaur : public omg::BaseScene {
   omg::EntityManager entity_manager_;
   omg::HUD hud_;
   omg::SystemVisualizer system_visualizer_;
+  omg::EntityVisualizer entity_visualizer_;
   bool show_system_order_window_{true};
+  bool show_entity_inspector_window_{true};
 
   // Animated background transition state
   bool transitioning_;

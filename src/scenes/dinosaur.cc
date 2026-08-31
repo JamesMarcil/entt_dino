@@ -256,6 +256,9 @@ void scenes::Dinosaur::Render(const double alpha) {
   // Render System Execution Order visualizer window
   system_visualizer_.Render(entity_manager_.system_graph(), &show_system_order_window_);
 
+  // Render Entity Inspector visualizer window
+  entity_visualizer_.Render(*entity_manager_.registry(), &show_entity_inspector_window_);
+
   ImGui::Render();
   ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), game_->window().renderer());
 
