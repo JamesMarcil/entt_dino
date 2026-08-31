@@ -11,6 +11,7 @@
 #include <chrono>
 #include <spdlog/spdlog.h>
 
+#include "core/sparse_set_model.h"
 #include "core/system_graph.h"
 
 namespace omg::net {
@@ -108,6 +109,51 @@ bool VisualizerClient::PollSystemGraph(omg::SystemGraph& out_graph) {
   }
   out_graph.FromSnapshot(copy);
   return true;
+}
+
+bool VisualizerClient::PollSparseSetUpdates(omg::SparseSetModel& model) {
+  std::vector<SparseSetSnapshotPayload> snapshots;
+  std::vector<SparseSetDeltaPayload> deltas;
+  {
+    std::lock_guard<std::mutex> lock(sparse_set_mutex_);
+    if (!incoming_sparse_snapshots_.empty()) {
+      snapshots = std::move(incoming_sparse_snapshots_);
+      incoming_sparse_snapshots_.clear();
+    }
+    if (!incoming_sparse_deltas_.empty()) {
+      deltas = std::move(incoming_sparse_deltas_);
+      incoming_sparse_deltas_.clear();
+    }
+  }
+
+  bool updated = false;
+  for (const auto& snap : snapshots) {
+    model.ApplySnapshot(snap);
+    updated = true;
+  }
+
+  for (const auto& delta : deltas) {
+    if (model.has_data()) {
+      if (!model.ApplyDelta(delta)) {
+        RequestSparseSetResync();
+      } else {
+        updated = true;
+      }
+    } else {
+      RequestSparseSetResync();
+    }
+  }
+
+  return updated;
+}
+
+void VisualizerClient::RequestSparseSetResync() {
+  if (state_.load() != ConnectionState::Connected || !stream_.IsValid()) {
+    return;
+  }
+  std::vector<uint8_t> packet = PacketCodec::EncodeRaw(
+      MessageType::SparseSetResyncRequest, nullptr, 0);
+  stream_.Send(packet.data(), packet.size());
 }
 
 void VisualizerClient::SendPing() {
@@ -261,6 +307,28 @@ bool VisualizerClient::ProcessIncomingStreamData(std::vector<uint8_t>& recv_buff
         }
         has_new_system_graph_.store(true);
         has_system_graph_.store(true);
+        break;
+      }
+      case MessageType::SparseSetSnapshot: {
+        SparseSetSnapshotPayload snapshot = SparseSetSnapshotPayload::FromJson(payload_json);
+        spdlog::debug("VisualizerClient: Received SparseSetSnapshot (seq: {}, {} pools, {} alive)",
+                      snapshot.sequence_id, snapshot.pools.size(), snapshot.total_alive_entities);
+        {
+          std::lock_guard<std::mutex> lock(sparse_set_mutex_);
+          incoming_sparse_snapshots_.push_back(std::move(snapshot));
+        }
+        has_sparse_set_data_.store(true);
+        break;
+      }
+      case MessageType::SparseSetDelta: {
+        SparseSetDeltaPayload delta = SparseSetDeltaPayload::FromJson(payload_json);
+        spdlog::trace("VisualizerClient: Received SparseSetDelta (seq: {}, {} pool deltas)",
+                      delta.sequence_id, delta.pool_deltas.size());
+        {
+          std::lock_guard<std::mutex> lock(sparse_set_mutex_);
+          incoming_sparse_deltas_.push_back(std::move(delta));
+        }
+        has_sparse_set_data_.store(true);
         break;
       }
       case MessageType::Pong: {

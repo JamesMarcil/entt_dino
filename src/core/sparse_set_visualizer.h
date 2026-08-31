@@ -16,6 +16,8 @@
 #include <entt/core/type_info.hpp>
 #include <entt/entity/registry.hpp>
 
+#include "core/sparse_set_model.h"
+
 namespace omg {
 
 class SparseSetVisualizer {
@@ -23,6 +25,7 @@ class SparseSetVisualizer {
   SparseSetVisualizer() = default;
   ~SparseSetVisualizer() = default;
 
+  void Render(const SparseSetModel& model, bool is_connected = true, bool* is_open = nullptr);
   void Render(const entt::registry& registry, bool* is_open = nullptr);
 
  private:

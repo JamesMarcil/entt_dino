@@ -22,6 +22,7 @@
 
 namespace omg {
 class SystemGraph;
+class SparseSetModel;
 }  // namespace omg
 
 namespace omg::net {
@@ -54,6 +55,11 @@ class VisualizerClient {
   bool PollSystemGraph(omg::SystemGraph& out_graph);
   bool has_system_graph() const { return has_system_graph_.load(); }
 
+  // Poll for newly received SparseSet snapshots and deltas (called by UI thread):
+  bool PollSparseSetUpdates(omg::SparseSetModel& model);
+  bool has_sparse_set_data() const { return has_sparse_set_data_.load(); }
+  void RequestSparseSetResync();
+
   void SendPing();
 
   double ping_ms() const { return ping_ms_.load(); }
@@ -77,6 +83,12 @@ class VisualizerClient {
   SystemGraphSnapshotPayload latest_system_graph_;
   std::atomic<bool> has_new_system_graph_{false};
   std::atomic<bool> has_system_graph_{false};
+
+  mutable std::mutex sparse_set_mutex_;
+  std::vector<SparseSetSnapshotPayload> incoming_sparse_snapshots_;
+  std::vector<SparseSetDeltaPayload> incoming_sparse_deltas_;
+  std::atomic<bool> has_sparse_set_data_{false};
+  std::atomic<bool> resync_requested_{false};
 
   std::atomic<double> ping_ms_{0.0};
   std::atomic<uint64_t> total_packets_received_{0};
