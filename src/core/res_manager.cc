@@ -55,8 +55,9 @@ void omg::ResourceManager::ParseSprites() {
       nlohmann::json sprite;
       std::ifstream json_file(kEntry.path());
       json_file >> sprite;
-      resources_["sprites"][kEntry.path().stem()]["frames"] = sprite["frames"];
-      resources_["sprites"][kEntry.path().stem()]["slices"] =
+      const std::string stem_str = kEntry.path().stem().string();
+      resources_["sprites"][stem_str]["frames"] = sprite["frames"];
+      resources_["sprites"][stem_str]["slices"] =
           sprite["meta"]["slices"];
       nlohmann::json tags;
       for (auto tag : sprite["meta"]["frameTags"]) {
@@ -64,11 +65,11 @@ void omg::ResourceManager::ParseSprites() {
         tag.erase("name");
         tags[tag_name] = tag;
       }
-      resources_["sprites"][kEntry.path().stem()]["frame_tags"] = tags;
+      resources_["sprites"][stem_str]["frame_tags"] = tags;
 
       const auto kFilepath = kEntry.path().parent_path().string() + "/" +
                              sprite["meta"]["image"].get<std::string>();
-      resources_["sprites"][kEntry.path().stem()]["filepath"] = kFilepath;
+      resources_["sprites"][stem_str]["filepath"] = kFilepath;
     }
   }
 }
@@ -122,11 +123,12 @@ void omg::ResourceManager::ParseFonts() {
   const std::string kFontDir = utils::GetResPath() + "fonts";
   for (const auto& kEntry : std::filesystem::directory_iterator(kFontDir)) {
     if (kEntry.path().extension() == ".ttf") {
+      const std::string stem_str = kEntry.path().stem().string();
       const auto kFilepath = kEntry.path().parent_path().string();
-      resources_["fonts"][kEntry.path().stem()]["filepath"] = kFilepath;
-      resources_["fonts"][kEntry.path().stem()]["extension"] = ".ttf";
+      resources_["fonts"][stem_str]["filepath"] = kFilepath;
+      resources_["fonts"][stem_str]["extension"] = ".ttf";
       const std::vector<fonts::Font*> kSizes;
-      fonts_[kEntry.path().stem().string()] = kSizes;
+      fonts_[stem_str] = kSizes;
     }
   }
 }
@@ -183,12 +185,13 @@ void omg::ResourceManager::LoadSounds() {
   const std::string kSoundDir = utils::GetResPath() + "sounds";
   for (const auto& kEntry : std::filesystem::directory_iterator(kSoundDir)) {
     if (kEntry.path().extension() == ".wav") {
-      resources_["sounds"][kEntry.path().stem()]["filepath"] =
+      const std::string stem_str = kEntry.path().stem().string();
+      resources_["sounds"][stem_str]["filepath"] =
           kEntry.path().string();
-      resources_["sounds"][kEntry.path().stem()]["extension"] = ".wav";
-      sounds_[kEntry.path().stem().string()] =
+      resources_["sounds"][stem_str]["extension"] = ".wav";
+      sounds_[stem_str] =
           Mix_LoadWAV(kEntry.path().string().c_str());
-      SPDLOG_DEBUG("Loading sound: {}", kEntry.path().stem().string());
+      SPDLOG_DEBUG("Loading sound: {}", stem_str);
     }
   }
 }
