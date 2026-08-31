@@ -118,6 +118,11 @@ void scenes::Dinosaur::Init() {
   int score = contexts::game::GetScore(entity_manager_.registry()).value;
   last_score_for_transition_ =
       ((score / kTransitionPoints) + 1) * kTransitionPoints;
+
+  if (game_) {
+    game_->game_server().PublishSparseSetSnapshot(
+        delta_tracker_.CaptureSnapshot(*entity_manager_.registry(), sequence_id_++, SDL_GetTicks() / 1000.0));
+  }
 }
 
 void scenes::Dinosaur::HandleEvents() {
@@ -187,6 +192,7 @@ void scenes::Dinosaur::HandleEvents() {
 void scenes::Dinosaur::Update(const double dt) {
   entity_manager_.OnUpdate(dt);
   hud_.Update();
+  frame_number_++;
 
   int score = contexts::game::GetScore(entity_manager_.registry()).value;
 
@@ -201,6 +207,11 @@ void scenes::Dinosaur::Update(const double dt) {
     last_score_for_transition_ =
         ((score / kTransitionPoints) + 1) * kTransitionPoints;
     just_restarted_ = false;
+
+    if (game_) {
+      game_->game_server().PublishSparseSetSnapshot(
+          delta_tracker_.CaptureSnapshot(*entity_manager_.registry(), sequence_id_++, SDL_GetTicks() / 1000.0));
+    }
   }
 
   // Check for transition trigger using explicit threshold
@@ -214,6 +225,12 @@ void scenes::Dinosaur::Update(const double dt) {
     size_t entity_count = entity_manager_.registry()->storage<entt::entity>().size();
     game_->game_server().UpdateDiscoveryMetadata(
         "Dinosaur", static_cast<uint32_t>(entity_count), SDL_GetTicks() / 1000.0);
+
+    omg::net::SparseSetDeltaPayload delta;
+    if (delta_tracker_.ComputeDelta(*entity_manager_.registry(), sequence_id_++, frame_number_,
+                                    SDL_GetTicks() / 1000.0, delta)) {
+      game_->game_server().PublishSparseSetDelta(delta);
+    }
   }
 }
 

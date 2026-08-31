@@ -89,6 +89,22 @@ void GameServer::PublishSystemGraph(const SystemGraphSnapshotPayload& snapshot) 
   has_pending_system_graph_send_.store(true);
 }
 
+void GameServer::PublishSparseSetSnapshot(const SparseSetSnapshotPayload& snapshot) {
+  {
+    std::lock_guard<std::mutex> lock(sparse_snapshot_mutex_);
+    cached_sparse_snapshot_ = snapshot;
+  }
+  has_pending_sparse_snapshot_send_.store(true);
+}
+
+void GameServer::PublishSparseSetDelta(const SparseSetDeltaPayload& delta) {
+  if (!client_connected_.load()) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(sparse_delta_mutex_);
+  pending_sparse_deltas_.push_back(delta);
+}
+
 void GameServer::UpdateDiscoveryMetadata(const std::string& scene_name,
                                          uint32_t active_entities,
                                          double elapsed_seconds) {
@@ -150,7 +166,46 @@ void GameServer::HandleClientConnection() {
       }
     }
 
-    // 2. Read incoming commands from client (Ping, Handshake, Disconnect)
+    // 2. Check for pending SparseSet snapshot to send
+    if (has_pending_sparse_snapshot_send_.exchange(false)) {
+      std::vector<uint8_t> sparse_snap_packet;
+      {
+        std::lock_guard<std::mutex> lock(sparse_snapshot_mutex_);
+        sparse_snap_packet = PacketCodec::EncodePacket(
+            MessageType::SparseSetSnapshot, cached_sparse_snapshot_.ToJson());
+      }
+      int sent = client_stream_.Send(sparse_snap_packet.data(), sparse_snap_packet.size());
+      if (sent <= 0) {
+        spdlog::warn("GameServer: Client disconnected during sparse set snapshot send");
+        client_connected_.store(false);
+        break;
+      }
+    }
+
+    // 3. Send any queued SparseSet delta packets
+    std::vector<SparseSetDeltaPayload> deltas_to_send;
+    {
+      std::lock_guard<std::mutex> lock(sparse_delta_mutex_);
+      if (!pending_sparse_deltas_.empty()) {
+        deltas_to_send = std::move(pending_sparse_deltas_);
+        pending_sparse_deltas_.clear();
+      }
+    }
+    for (const auto& delta : deltas_to_send) {
+      std::vector<uint8_t> delta_packet = PacketCodec::EncodePacket(
+          MessageType::SparseSetDelta, delta.ToJson());
+      int sent = client_stream_.Send(delta_packet.data(), delta_packet.size());
+      if (sent <= 0) {
+        spdlog::warn("GameServer: Client disconnected during delta send");
+        client_connected_.store(false);
+        break;
+      }
+    }
+    if (!client_connected_.load()) {
+      break;
+    }
+
+    // 4. Read incoming commands from client (Ping, Handshake, Disconnect, Resync)
     int bytes_read = client_stream_.Recv(read_chunk, sizeof(read_chunk));
     if (bytes_read > 0) {
       recv_accum.insert(recv_accum.end(), read_chunk, read_chunk + bytes_read);
@@ -183,6 +238,11 @@ void GameServer::HandleClientConnection() {
   // Cleanup client connection
   client_stream_.Close();
   client_connected_.store(false);
+
+  {
+    std::lock_guard<std::mutex> lock(sparse_delta_mutex_);
+    pending_sparse_deltas_.clear();
+  }
 
   {
     std::lock_guard<std::mutex> lock(client_info_mutex_);
@@ -226,7 +286,7 @@ bool GameServer::ProcessIncomingClientData(std::vector<uint8_t>& recv_buffer) {
             MessageType::HandshakeResponse, resp.ToJson());
         client_stream_.Send(resp_packet.data(), resp_packet.size());
 
-        // Immediately transmit cached SystemGraph snapshot to newly connected client
+        // 1. Immediately transmit cached SystemGraph snapshot to newly connected client
         {
           std::lock_guard<std::mutex> lock(snapshot_mutex_);
           if (!cached_system_graph_.nodes.empty() || !cached_system_graph_.execution_order.empty()) {
@@ -234,6 +294,26 @@ bool GameServer::ProcessIncomingClientData(std::vector<uint8_t>& recv_buffer) {
                 MessageType::SystemGraphSnapshot, cached_system_graph_.ToJson());
             client_stream_.Send(snap_packet.data(), snap_packet.size());
           }
+        }
+
+        // 2. Immediately transmit cached SparseSet snapshot to newly connected client
+        {
+          std::lock_guard<std::mutex> lock(sparse_snapshot_mutex_);
+          if (!cached_sparse_snapshot_.pools.empty()) {
+            std::vector<uint8_t> sparse_packet = PacketCodec::EncodePacket(
+                MessageType::SparseSetSnapshot, cached_sparse_snapshot_.ToJson());
+            client_stream_.Send(sparse_packet.data(), sparse_packet.size());
+          }
+        }
+        break;
+      }
+      case MessageType::SparseSetResyncRequest: {
+        spdlog::info("GameServer: Received SparseSetResyncRequest from client, resending snapshot");
+        std::lock_guard<std::mutex> lock(sparse_snapshot_mutex_);
+        if (!cached_sparse_snapshot_.pools.empty()) {
+          std::vector<uint8_t> sparse_packet = PacketCodec::EncodePacket(
+              MessageType::SparseSetSnapshot, cached_sparse_snapshot_.ToJson());
+          client_stream_.Send(sparse_packet.data(), sparse_packet.size());
         }
         break;
       }
