@@ -430,7 +430,17 @@ void omg::SparseSetVisualizer::Render(const entt::registry& registry, bool* is_o
       ImGui::EndCombo();
     }
 
-    entt::entity target_ent = static_cast<entt::entity>(tracer_entity_id_);
+    entt::entity target_ent = entt::null;
+    for (const auto& e : alive_entities) {
+      if (e.id == tracer_entity_id_) {
+        target_ent = e.handle;
+        break;
+      }
+    }
+    if (target_ent == entt::null) {
+      auto current_ver = registry.current(entt::entt_traits<entt::entity>::construct(tracer_entity_id_, 0));
+      target_ent = entt::entt_traits<entt::entity>::construct(tracer_entity_id_, current_ver);
+    }
     auto trace = SparseSetIntrospector::TraceLookup(registry, selected_pool_type_id_, target_ent);
 
     ImGui::Indent(10.0f);

@@ -287,14 +287,18 @@ std::vector<omg::SparseSlotInfo> omg::SparseSetIntrospector::InspectSparsePage(
     for (uint32_t id = start_id; id < end_id; ++id) {
       SparseSlotInfo slot;
       slot.entity_id = id;
-      entt::entity ent = static_cast<entt::entity>(id);
-      slot.is_alive_in_registry = registry.valid(ent);
 
-      if (entity_storage && entity_storage->contains(ent)) {
+      entt::entity slot_dummy = entt::entt_traits<entt::entity>::construct(id, 0);
+      auto current_ver = registry.current(slot_dummy);
+      entt::entity current_ent = entt::entt_traits<entt::entity>::construct(id, current_ver);
+
+      slot.is_alive_in_registry = registry.valid(current_ent);
+      slot.stored_version = static_cast<uint32_t>(current_ver);
+
+      if (slot.is_alive_in_registry && entity_storage && entity_storage->contains(current_ent)) {
         slot.is_assigned = true;
-        slot.mapped_dense_index = entity_storage->index(ent);
-        slot.stored_version = static_cast<uint32_t>(entity_storage->current(ent));
-        slot.version_matches = (slot.stored_version == static_cast<uint32_t>(entt::to_version(ent)));
+        slot.mapped_dense_index = entity_storage->index(current_ent);
+        slot.version_matches = true;
       }
       result.push_back(slot);
     }
@@ -306,14 +310,27 @@ std::vector<omg::SparseSlotInfo> omg::SparseSetIntrospector::InspectSparsePage(
       for (uint32_t ent_id = start_id; ent_id < end_id; ++ent_id) {
         SparseSlotInfo slot;
         slot.entity_id = ent_id;
-        entt::entity ent = static_cast<entt::entity>(ent_id);
-        slot.is_alive_in_registry = registry.valid(ent);
 
-        if (storage.contains(ent)) {
+        entt::entity slot_dummy = entt::entt_traits<entt::entity>::construct(ent_id, 0);
+        auto current_ver = registry.current(slot_dummy);
+        entt::entity current_ent = entt::entt_traits<entt::entity>::construct(ent_id, current_ver);
+
+        slot.is_alive_in_registry = registry.valid(current_ent);
+        slot.stored_version = static_cast<uint32_t>(current_ver);
+
+        if (slot.is_alive_in_registry && storage.contains(current_ent)) {
           slot.is_assigned = true;
-          slot.mapped_dense_index = storage.index(ent);
-          slot.stored_version = static_cast<uint32_t>(storage.current(ent));
-          slot.version_matches = (slot.stored_version == static_cast<uint32_t>(entt::to_version(ent)));
+          slot.mapped_dense_index = storage.index(current_ent);
+          slot.version_matches = true;
+        } else {
+          auto storage_ver = storage.current(slot_dummy);
+          entt::entity storage_ent = entt::entt_traits<entt::entity>::construct(ent_id, storage_ver);
+          if (storage.contains(storage_ent)) {
+            slot.is_assigned = true;
+            slot.mapped_dense_index = storage.index(storage_ent);
+            slot.stored_version = static_cast<uint32_t>(storage_ver);
+            slot.version_matches = (storage_ver == current_ver);
+          }
         }
         result.push_back(slot);
       }
