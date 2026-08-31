@@ -109,9 +109,9 @@ int main(int argc, char* argv[]) {
   omg::SystemVisualizer system_visualizer;
 
   bool show_connection_window = true;
-  bool show_sparse_set_window = true;
-  bool show_entity_inspector_window = true;
-  bool show_system_order_window = true;
+  bool show_sparse_set_window = false;
+  bool show_entity_inspector_window = false;
+  bool show_system_order_window = false;
 
   bool running = true;
   while (running) {
