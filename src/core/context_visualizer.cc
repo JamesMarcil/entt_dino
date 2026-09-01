@@ -253,14 +253,14 @@ void ContextVisualizer::Render(const ContextModel& model, bool is_connected, boo
       auto history = model.GetHistory(selected_var.type_id);
       if (!history.empty()) {
         ImGui::Text("Recent Mutation History (%zu entries):", history.size());
-        if (ImGui::BeginChild("HistList", ImVec2(0, 90.0f), true)) {
+        if (ImGui::BeginChild("HistList", ImVec2(0, 90.0f), ImGuiChildFlags_Borders)) {
           for (auto it = history.rbegin(); it != history.rend(); ++it) {
             ImGui::Text("[Frame #%llu] -> %s",
                         static_cast<unsigned long long>(it->first),
                         it->second.c_str());
           }
-          ImGui::EndChild();
         }
+        ImGui::EndChild();
       }
     }
   } else {
