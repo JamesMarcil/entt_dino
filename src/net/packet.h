@@ -186,6 +186,45 @@ struct SparseSetDeltaPayload {
   static SparseSetDeltaPayload FromJson(const nlohmann::json& j);
 };
 
+struct ContextVariableDto {
+  uint32_t type_id{0};
+  std::string type_name;
+  std::string variable_name;
+  std::string category{"Game"};
+  std::string value_type;
+  std::string value_string;
+  nlohmann::json value_json{nlohmann::json::object()};
+  size_t memory_size_bytes{0};
+  bool is_present{false};
+  uint64_t last_modified_frame{0};
+
+  nlohmann::json ToJson() const;
+  static ContextVariableDto FromJson(const nlohmann::json& j);
+};
+
+struct ContextSnapshotPayload {
+  uint64_t sequence_id{1};
+  double timestamp{0.0};
+  uint64_t frame_number{0};
+  std::string scene_name{"Dinosaur"};
+  std::vector<ContextVariableDto> variables;
+
+  nlohmann::json ToJson() const;
+  static ContextSnapshotPayload FromJson(const nlohmann::json& j);
+};
+
+struct ContextDeltaPayload {
+  uint64_t sequence_id{0};
+  uint64_t base_sequence_id{0};
+  double timestamp{0.0};
+  uint64_t frame_number{0};
+  std::vector<ContextVariableDto> updated_variables;
+  std::vector<uint32_t> erased_type_ids;
+
+  nlohmann::json ToJson() const;
+  static ContextDeltaPayload FromJson(const nlohmann::json& j);
+};
+
 struct PingPayload {
   uint64_t client_timestamp_ms{0};
 

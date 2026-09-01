@@ -26,6 +26,12 @@ std::string_view MessageTypeToString(MessageType type) {
       return "SparseSetDelta";
     case MessageType::SparseSetResyncRequest:
       return "SparseSetResyncRequest";
+    case MessageType::ContextSnapshot:
+      return "ContextSnapshot";
+    case MessageType::ContextDelta:
+      return "ContextDelta";
+    case MessageType::ContextResyncRequest:
+      return "ContextResyncRequest";
     case MessageType::Ping:
       return "Ping";
     case MessageType::Pong:

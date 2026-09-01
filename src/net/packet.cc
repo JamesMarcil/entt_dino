@@ -414,6 +414,93 @@ SparseSetDeltaPayload SparseSetDeltaPayload::FromJson(const nlohmann::json& j) {
   return p;
 }
 
+nlohmann::json ContextVariableDto::ToJson() const {
+  return nlohmann::json{
+      {"type_id", type_id},
+      {"type_name", type_name},
+      {"variable_name", variable_name},
+      {"category", category},
+      {"value_type", value_type},
+      {"value_string", value_string},
+      {"value_json", value_json},
+      {"memory_size_bytes", memory_size_bytes},
+      {"is_present", is_present},
+      {"last_modified_frame", last_modified_frame}};
+}
+
+ContextVariableDto ContextVariableDto::FromJson(const nlohmann::json& j) {
+  ContextVariableDto p;
+  p.type_id = j.value("type_id", 0u);
+  p.type_name = j.value("type_name", "");
+  p.variable_name = j.value("variable_name", "");
+  p.category = j.value("category", "Game");
+  p.value_type = j.value("value_type", "");
+  p.value_string = j.value("value_string", "");
+  if (j.contains("value_json")) {
+    p.value_json = j["value_json"];
+  }
+  p.memory_size_bytes = j.value("memory_size_bytes", 0ull);
+  p.is_present = j.value("is_present", false);
+  p.last_modified_frame = j.value("last_modified_frame", 0ull);
+  return p;
+}
+
+nlohmann::json ContextSnapshotPayload::ToJson() const {
+  nlohmann::json vars_json = nlohmann::json::array();
+  for (const auto& v : variables) {
+    vars_json.push_back(v.ToJson());
+  }
+  return nlohmann::json{
+      {"sequence_id", sequence_id},
+      {"timestamp", timestamp},
+      {"frame_number", frame_number},
+      {"scene_name", scene_name},
+      {"variables", vars_json}};
+}
+
+ContextSnapshotPayload ContextSnapshotPayload::FromJson(const nlohmann::json& j) {
+  ContextSnapshotPayload p;
+  p.sequence_id = j.value("sequence_id", 1ull);
+  p.timestamp = j.value("timestamp", 0.0);
+  p.frame_number = j.value("frame_number", 0ull);
+  p.scene_name = j.value("scene_name", "Dinosaur");
+  if (j.contains("variables") && j["variables"].is_array()) {
+    for (const auto& item : j["variables"]) {
+      p.variables.push_back(ContextVariableDto::FromJson(item));
+    }
+  }
+  return p;
+}
+
+nlohmann::json ContextDeltaPayload::ToJson() const {
+  nlohmann::json updated_json = nlohmann::json::array();
+  for (const auto& v : updated_variables) {
+    updated_json.push_back(v.ToJson());
+  }
+  return nlohmann::json{
+      {"sequence_id", sequence_id},
+      {"base_sequence_id", base_sequence_id},
+      {"timestamp", timestamp},
+      {"frame_number", frame_number},
+      {"updated_variables", updated_json},
+      {"erased_type_ids", erased_type_ids}};
+}
+
+ContextDeltaPayload ContextDeltaPayload::FromJson(const nlohmann::json& j) {
+  ContextDeltaPayload p;
+  p.sequence_id = j.value("sequence_id", 0ull);
+  p.base_sequence_id = j.value("base_sequence_id", 0ull);
+  p.timestamp = j.value("timestamp", 0.0);
+  p.frame_number = j.value("frame_number", 0ull);
+  p.erased_type_ids = j.value("erased_type_ids", std::vector<uint32_t>{});
+  if (j.contains("updated_variables") && j["updated_variables"].is_array()) {
+    for (const auto& item : j["updated_variables"]) {
+      p.updated_variables.push_back(ContextVariableDto::FromJson(item));
+    }
+  }
+  return p;
+}
+
 nlohmann::json PingPayload::ToJson() const {
   return nlohmann::json{{"client_timestamp_ms", client_timestamp_ms}};
 }
