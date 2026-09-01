@@ -122,6 +122,8 @@ void scenes::Dinosaur::Init() {
   if (game_) {
     game_->game_server().PublishSparseSetSnapshot(
         delta_tracker_.CaptureSnapshot(*entity_manager_.registry(), sequence_id_++, SDL_GetTicks() / 1000.0));
+    game_->game_server().PublishContextSnapshot(
+        context_delta_tracker_.CaptureSnapshot(*entity_manager_.registry(), sequence_id_++, SDL_GetTicks() / 1000.0, frame_number_));
   }
 }
 
@@ -211,6 +213,8 @@ void scenes::Dinosaur::Update(const double dt) {
     if (game_) {
       game_->game_server().PublishSparseSetSnapshot(
           delta_tracker_.CaptureSnapshot(*entity_manager_.registry(), sequence_id_++, SDL_GetTicks() / 1000.0));
+      game_->game_server().PublishContextSnapshot(
+          context_delta_tracker_.CaptureSnapshot(*entity_manager_.registry(), sequence_id_++, SDL_GetTicks() / 1000.0, frame_number_));
     }
   }
 
@@ -230,6 +234,12 @@ void scenes::Dinosaur::Update(const double dt) {
     if (delta_tracker_.ComputeDelta(*entity_manager_.registry(), sequence_id_++, frame_number_,
                                     SDL_GetTicks() / 1000.0, delta)) {
       game_->game_server().PublishSparseSetDelta(delta);
+    }
+
+    omg::net::ContextDeltaPayload ctx_delta;
+    if (context_delta_tracker_.ComputeDelta(*entity_manager_.registry(), sequence_id_++, frame_number_,
+                                            SDL_GetTicks() / 1000.0, ctx_delta)) {
+      game_->game_server().PublishContextDelta(ctx_delta);
     }
   }
 }

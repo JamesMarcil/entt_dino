@@ -7,6 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_INSTALL_PREFIX ${PROJECT_SOURCE_DIR})
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_SOURCE_DIR}/bin)
 
+if(MSVC)
+  add_compile_options(/FS)
+endif()
+
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set_source_files_properties(*.cc LANGUAGE CXX)
 set_source_files_properties(*.h LANGUAGE CXX)

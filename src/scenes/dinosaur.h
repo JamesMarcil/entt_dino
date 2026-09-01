@@ -14,6 +14,7 @@
 #include "core/base_scene.h"
 #include "core/entity_manager.h"
 #include "core/hud.h"
+#include "core/context_delta_tracker.h"
 #include "core/sparse_set_delta_tracker.h"
 
 namespace scenes {
@@ -36,6 +37,7 @@ class Dinosaur : public omg::BaseScene {
   omg::EntityManager entity_manager_;
   omg::HUD hud_;
   omg::SparseSetDeltaTracker delta_tracker_;
+  omg::ContextDeltaTracker context_delta_tracker_;
   uint64_t sequence_id_{1};
   uint64_t frame_number_{0};
 

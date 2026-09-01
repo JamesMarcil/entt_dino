@@ -105,6 +105,22 @@ void GameServer::PublishSparseSetDelta(const SparseSetDeltaPayload& delta) {
   pending_sparse_deltas_.push_back(delta);
 }
 
+void GameServer::PublishContextSnapshot(const ContextSnapshotPayload& snapshot) {
+  {
+    std::lock_guard<std::mutex> lock(context_snapshot_mutex_);
+    cached_context_snapshot_ = snapshot;
+  }
+  has_pending_context_snapshot_send_.store(true);
+}
+
+void GameServer::PublishContextDelta(const ContextDeltaPayload& delta) {
+  if (!client_connected_.load()) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(context_delta_mutex_);
+  pending_context_deltas_.push_back(delta);
+}
+
 void GameServer::UpdateDiscoveryMetadata(const std::string& scene_name,
                                          uint32_t active_entities,
                                          double elapsed_seconds) {
@@ -205,7 +221,46 @@ void GameServer::HandleClientConnection() {
       break;
     }
 
-    // 4. Read incoming commands from client (Ping, Handshake, Disconnect, Resync)
+    // 4. Check for pending Context snapshot to send
+    if (has_pending_context_snapshot_send_.exchange(false)) {
+      std::vector<uint8_t> ctx_snap_packet;
+      {
+        std::lock_guard<std::mutex> lock(context_snapshot_mutex_);
+        ctx_snap_packet = PacketCodec::EncodePacket(
+            MessageType::ContextSnapshot, cached_context_snapshot_.ToJson());
+      }
+      int sent = client_stream_.Send(ctx_snap_packet.data(), ctx_snap_packet.size());
+      if (sent <= 0) {
+        spdlog::warn("GameServer: Client disconnected during context snapshot send");
+        client_connected_.store(false);
+        break;
+      }
+    }
+
+    // 5. Send any queued Context delta packets
+    std::vector<ContextDeltaPayload> ctx_deltas_to_send;
+    {
+      std::lock_guard<std::mutex> lock(context_delta_mutex_);
+      if (!pending_context_deltas_.empty()) {
+        ctx_deltas_to_send = std::move(pending_context_deltas_);
+        pending_context_deltas_.clear();
+      }
+    }
+    for (const auto& delta : ctx_deltas_to_send) {
+      std::vector<uint8_t> delta_packet = PacketCodec::EncodePacket(
+          MessageType::ContextDelta, delta.ToJson());
+      int sent = client_stream_.Send(delta_packet.data(), delta_packet.size());
+      if (sent <= 0) {
+        spdlog::warn("GameServer: Client disconnected during context delta send");
+        client_connected_.store(false);
+        break;
+      }
+    }
+    if (!client_connected_.load()) {
+      break;
+    }
+
+    // 6. Read incoming commands from client (Ping, Handshake, Disconnect, Resync)
     int bytes_read = client_stream_.Recv(read_chunk, sizeof(read_chunk));
     if (bytes_read > 0) {
       recv_accum.insert(recv_accum.end(), read_chunk, read_chunk + bytes_read);
@@ -305,6 +360,16 @@ bool GameServer::ProcessIncomingClientData(std::vector<uint8_t>& recv_buffer) {
             client_stream_.Send(sparse_packet.data(), sparse_packet.size());
           }
         }
+
+        // 3. Immediately transmit cached Context snapshot to newly connected client
+        {
+          std::lock_guard<std::mutex> lock(context_snapshot_mutex_);
+          if (!cached_context_snapshot_.variables.empty()) {
+            std::vector<uint8_t> ctx_packet = PacketCodec::EncodePacket(
+                MessageType::ContextSnapshot, cached_context_snapshot_.ToJson());
+            client_stream_.Send(ctx_packet.data(), ctx_packet.size());
+          }
+        }
         break;
       }
       case MessageType::SparseSetResyncRequest: {
@@ -314,6 +379,16 @@ bool GameServer::ProcessIncomingClientData(std::vector<uint8_t>& recv_buffer) {
           std::vector<uint8_t> sparse_packet = PacketCodec::EncodePacket(
               MessageType::SparseSetSnapshot, cached_sparse_snapshot_.ToJson());
           client_stream_.Send(sparse_packet.data(), sparse_packet.size());
+        }
+        break;
+      }
+      case MessageType::ContextResyncRequest: {
+        spdlog::info("GameServer: Received ContextResyncRequest from client, resending snapshot");
+        std::lock_guard<std::mutex> lock(context_snapshot_mutex_);
+        if (!cached_context_snapshot_.variables.empty()) {
+          std::vector<uint8_t> ctx_packet = PacketCodec::EncodePacket(
+              MessageType::ContextSnapshot, cached_context_snapshot_.ToJson());
+          client_stream_.Send(ctx_packet.data(), ctx_packet.size());
         }
         break;
       }

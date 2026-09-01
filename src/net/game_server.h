@@ -39,6 +39,8 @@ class GameServer {
   void PublishSystemGraph(const SystemGraphSnapshotPayload& snapshot);
   void PublishSparseSetSnapshot(const SparseSetSnapshotPayload& snapshot);
   void PublishSparseSetDelta(const SparseSetDeltaPayload& delta);
+  void PublishContextSnapshot(const ContextSnapshotPayload& snapshot);
+  void PublishContextDelta(const ContextDeltaPayload& delta);
   void UpdateDiscoveryMetadata(const std::string& scene_name,
                                uint32_t active_entities,
                                double elapsed_seconds);
@@ -73,6 +75,13 @@ class GameServer {
 
   mutable std::mutex sparse_delta_mutex_;
   std::vector<SparseSetDeltaPayload> pending_sparse_deltas_;
+
+  mutable std::mutex context_snapshot_mutex_;
+  ContextSnapshotPayload cached_context_snapshot_;
+  std::atomic<bool> has_pending_context_snapshot_send_{false};
+
+  mutable std::mutex context_delta_mutex_;
+  std::vector<ContextDeltaPayload> pending_context_deltas_;
 
   mutable std::mutex client_info_mutex_;
   std::string connected_client_ip_;
