@@ -11,6 +11,7 @@
 #include <chrono>
 #include <spdlog/spdlog.h>
 
+#include "core/context_model.h"
 #include "core/sparse_set_model.h"
 #include "core/system_graph.h"
 
@@ -153,6 +154,51 @@ void VisualizerClient::RequestSparseSetResync() {
   }
   std::vector<uint8_t> packet = PacketCodec::EncodeRaw(
       MessageType::SparseSetResyncRequest, nullptr, 0);
+  stream_.Send(packet.data(), packet.size());
+}
+
+bool VisualizerClient::PollContextUpdates(omg::ContextModel& model) {
+  std::vector<ContextSnapshotPayload> snapshots;
+  std::vector<ContextDeltaPayload> deltas;
+  {
+    std::lock_guard<std::mutex> lock(context_mutex_);
+    if (!incoming_context_snapshots_.empty()) {
+      snapshots = std::move(incoming_context_snapshots_);
+      incoming_context_snapshots_.clear();
+    }
+    if (!incoming_context_deltas_.empty()) {
+      deltas = std::move(incoming_context_deltas_);
+      incoming_context_deltas_.clear();
+    }
+  }
+
+  bool updated = false;
+  for (const auto& snap : snapshots) {
+    model.ApplySnapshot(snap);
+    updated = true;
+  }
+
+  for (const auto& delta : deltas) {
+    if (model.has_data()) {
+      if (!model.ApplyDelta(delta)) {
+        RequestContextResync();
+      } else {
+        updated = true;
+      }
+    } else {
+      RequestContextResync();
+    }
+  }
+
+  return updated;
+}
+
+void VisualizerClient::RequestContextResync() {
+  if (state_.load() != ConnectionState::Connected || !stream_.IsValid()) {
+    return;
+  }
+  std::vector<uint8_t> packet = PacketCodec::EncodeRaw(
+      MessageType::ContextResyncRequest, nullptr, 0);
   stream_.Send(packet.data(), packet.size());
 }
 
@@ -329,6 +375,28 @@ bool VisualizerClient::ProcessIncomingStreamData(std::vector<uint8_t>& recv_buff
           incoming_sparse_deltas_.push_back(std::move(delta));
         }
         has_sparse_set_data_.store(true);
+        break;
+      }
+      case MessageType::ContextSnapshot: {
+        ContextSnapshotPayload snapshot = ContextSnapshotPayload::FromJson(payload_json);
+        spdlog::debug("VisualizerClient: Received ContextSnapshot (seq: {}, {} variables)",
+                      snapshot.sequence_id, snapshot.variables.size());
+        {
+          std::lock_guard<std::mutex> lock(context_mutex_);
+          incoming_context_snapshots_.push_back(std::move(snapshot));
+        }
+        has_context_data_.store(true);
+        break;
+      }
+      case MessageType::ContextDelta: {
+        ContextDeltaPayload delta = ContextDeltaPayload::FromJson(payload_json);
+        spdlog::trace("VisualizerClient: Received ContextDelta (seq: {}, {} updated, {} erased)",
+                      delta.sequence_id, delta.updated_variables.size(), delta.erased_type_ids.size());
+        {
+          std::lock_guard<std::mutex> lock(context_mutex_);
+          incoming_context_deltas_.push_back(std::move(delta));
+        }
+        has_context_data_.store(true);
         break;
       }
       case MessageType::Pong: {
