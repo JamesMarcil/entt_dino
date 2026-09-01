@@ -194,40 +194,50 @@ void ContextVisualizer::Render(const ContextModel& model, bool is_connected, boo
   if (selected_type_id_ != 0 && model.GetVariable(selected_type_id_, selected_var)) {
     std::string inspector_title = "DETAIL INSPECTOR: " + selected_var.type_name + " (" + selected_var.variable_name + ")";
     if (ImGui::CollapsingHeader(inspector_title.c_str(), ImGuiTreeNodeFlags_DefaultOpen)) {
-      ImGui::Columns(2, "InspectorColumns", false);
-      ImGui::SetColumnWidth(0, 400.0f);
+      if (ImGui::BeginTable("InspectorTable", 2, ImGuiTableFlags_None)) {
+        ImGui::TableSetupColumn("Left", ImGuiTableColumnFlags_WidthFixed, 360.0f);
+        ImGui::TableSetupColumn("Right", ImGuiTableColumnFlags_WidthStretch);
 
-      ImGui::Text("Variable Name:   ");
-      ImGui::SameLine();
-      ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "%s", selected_var.variable_name.c_str());
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::Text("Variable Name:   ");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.4f, 0.9f, 1.0f, 1.0f), "%s", selected_var.variable_name.c_str());
 
-      ImGui::Text("C++ Type Name:   ");
-      ImGui::SameLine();
-      ImGui::TextColored(ImVec4(0.8f, 0.8f, 0.8f, 1.0f), "%s", selected_var.type_name.c_str());
+        ImGui::TableSetColumnIndex(1);
+        ImGui::Text("Type Hash (ID):  ");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.4f, 1.0f), "%s", FormatHex(selected_var.type_id).c_str());
 
-      ImGui::Text("Category:        ");
-      ImGui::SameLine();
-      ImGui::Text("%s", selected_var.category.c_str());
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::Text("C++ Type Name:   ");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.8f, 0.8f, 0.8f, 1.0f), "%s", selected_var.type_name.c_str());
 
-      ImGui::NextColumn();
+        ImGui::TableSetColumnIndex(1);
+        ImGui::Text("Memory Size:     ");
+        ImGui::SameLine();
+        ImGui::Text("%zu bytes", selected_var.memory_size_bytes);
 
-      ImGui::Text("Type Hash (ID):  ");
-      ImGui::SameLine();
-      ImGui::TextColored(ImVec4(0.9f, 0.8f, 0.4f, 1.0f), "%s", FormatHex(selected_var.type_id).c_str());
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::Text("Category:        ");
+        ImGui::SameLine();
+        ImGui::Text("%s", selected_var.category.c_str());
 
-      ImGui::Text("Memory Size:     ");
-      ImGui::SameLine();
-      ImGui::Text("%zu bytes", selected_var.memory_size_bytes);
+        ImGui::TableSetColumnIndex(1);
+        ImGui::Text("Presence Status: ");
+        ImGui::SameLine();
+        if (selected_var.is_present) {
+          ImGui::TextColored(ImVec4(0.3f, 0.9f, 0.4f, 1.0f), "Active in registry.ctx()");
+        } else {
+          ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Erased / Inactive");
+        }
 
-      ImGui::Text("Presence Status: ");
-      ImGui::SameLine();
-      if (selected_var.is_present) {
-        ImGui::TextColored(ImVec4(0.3f, 0.9f, 0.4f, 1.0f), "Active in registry.ctx()");
-      } else {
-        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "Erased / Inactive");
+        ImGui::EndTable();
       }
 
-      ImGui::Columns(1);
       ImGui::Separator();
 
       // Formatted Value Breakdown:
